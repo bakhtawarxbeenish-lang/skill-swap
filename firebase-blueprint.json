@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered learner or administrator profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["student", "admin"] },
+        "city": { "type": "string", "maxLength": 100 },
+        "country": { "type": "string", "maxLength": 100 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "blocked": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "lastLogin": { "type": "string" }
+      },
+      "required": ["uid", "name", "email", "role"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "SkillSwap masterclass or bootcamp",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "slug": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "shortDescription": { "type": "string", "maxLength": 500 },
+        "price": { "type": "number" },
+        "discountPrice": { "type": "number" },
+        "categoryId": { "type": "string", "maxLength": 100 },
+        "instructorId": { "type": "string", "maxLength": 100 },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "All Levels"] },
+        "language": { "type": "string", "maxLength": 50 },
+        "thumbnail": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "rating": { "type": "number" },
+        "studentsCount": { "type": "number" }
+      },
+      "required": ["title", "slug", "price", "categoryId", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Bank transfer course order with receipt verification",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 50 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userEmail": { "type": "string", "maxLength": 150 },
+        "userPhone": { "type": "string", "maxLength": 30 },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "total": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PKR", "USD"] },
+        "status": { "type": "string", "enum": ["pending_payment", "under_review", "approved", "rejected", "cancelled"] },
+        "paymentMethod": { "type": "string", "maxLength": 100 },
+        "paymentProofUrl": { "type": "string", "maxLength": 2000 },
+        "transactionId": { "type": "string", "maxLength": 100 },
+        "rejectReason": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["orderNumber", "userId", "total", "status", "paymentMethod"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Course enrollment record for a student",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 50 },
+        "progress": { "type": "number" },
+        "certificateIssued": { "type": "boolean" },
+        "certificateId": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["userId", "courseId", "progress"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile documents"
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Masterclass catalog documents"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Course purchase and bank proof orders"
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Student course access and progress records"
+    }
+  }
+}

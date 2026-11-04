@@ -1,0 +1,6 @@
+{
+  "name": "SkillSwap - Premium Course Platform",
+  "description": "Premium online learning and skills exchange platform with interactive curriculum, student portal, bank transfer verification, dark/light themes, and secure admin panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
