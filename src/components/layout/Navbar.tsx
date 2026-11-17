@@ -227,7 +227,16 @@ export const Navbar: React.FC = () => {
 
             {/* Right Action Bar */}
             <div className="flex items-center gap-1.5 sm:gap-3">
-
+              {/* Animated dots menu trigger (Mobile First) */}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                className="group md:hidden w-9 h-9 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                aria-label="Toggle mobile menu"
+                aria-expanded={mobileMenuOpen}
+              >
+                <AnimatedDotsMenuIcon isOpen={mobileMenuOpen} />
+              </button>
 
               {/* Working Dark / Light Mode Button */}
               <button
@@ -259,7 +268,7 @@ export const Navbar: React.FC = () => {
               </Link>
 
               {/* Authenticated Customer / Admin Badge Menu */}
-              {currentUser ? (
+              {currentUser && (
                 <div className="relative">
                   <button
                     type="button"
@@ -361,26 +370,7 @@ export const Navbar: React.FC = () => {
                     </div>
                   )}
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  className="px-4 py-2 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md hover:shadow-violet-600/30 transition-all duration-200"
-                >
-                  Login
-                </button>
               )}
-
-              {/* Animated dots menu trigger */}
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen((prev) => !prev)}
-                className="group md:hidden w-9 h-9 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
-                aria-label="Toggle mobile menu"
-                aria-expanded={mobileMenuOpen}
-              >
-                <AnimatedDotsMenuIcon isOpen={mobileMenuOpen} />
-              </button>
             </div>
           </div>
 
@@ -438,9 +428,10 @@ export const Navbar: React.FC = () => {
                       setMobileMenuOpen(false);
                       setAuthModalOpen(true);
                     }}
-                    className="w-full py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-600/30 flex items-center justify-center gap-2 transition-all"
+                    className="w-full py-3 rounded-full text-xs font-extrabold bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-600/30 flex items-center justify-center gap-2 transition-all"
                   >
-                    <span>Login / Sign In</span>
+                    <UserIcon className="w-4 h-4" />
+                    <span>Login / Account Gateway</span>
                   </button>
                 </div>
               ) : (
