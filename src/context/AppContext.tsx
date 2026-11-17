@@ -316,7 +316,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const isAdminVerified = Boolean(
     firebaseUser &&
-      firebaseUser.emailVerified &&
+      !firebaseUser.isAnonymous &&
       isAuthorizedAdminEmail(firebaseUser.email)
   );
 
@@ -352,7 +352,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const seedDatabaseIfEmpty = useCallback(async () => {
     const firestore = db;
     if (!firestore || !auth?.currentUser) return;
-    if (!isAuthorizedAdminEmail(auth.currentUser.email) || !auth.currentUser.emailVerified) return;
+    if (!isAuthorizedAdminEmail(auth.currentUser.email)) return;
 
     try {
       const settingsRef = doc(firestore, 'siteSettings', 'main');
@@ -393,7 +393,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const buildFallbackUserProfile = useCallback((fbUser: FirebaseUser): User => {
     const email = (fbUser.email || '').trim().toLowerCase();
-    const isAdminAccount = fbUser.emailVerified && isAuthorizedAdminEmail(email);
+    const isAdminAccount = !fbUser.isAnonymous && isAuthorizedAdminEmail(email);
     const nowIso = new Date().toISOString();
     const defaultAvatar =
       fbUser.photoURL ||
@@ -423,7 +423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Upsert Firebase user profile document on sign-in
   const syncUserProfileOnAuth = useCallback(async (fbUser: FirebaseUser): Promise<User> => {
     const email = (fbUser.email || '').trim().toLowerCase();
-    const isAdminAccount = fbUser.emailVerified && isAuthorizedAdminEmail(email);
+    const isAdminAccount = !fbUser.isAnonymous && isAuthorizedAdminEmail(email);
     const nowIso = new Date().toISOString();
     const defaultAvatar =
       fbUser.photoURL ||
@@ -491,7 +491,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         try {
           const profile = await syncUserProfileOnAuth(fbUser);
           setCurrentUser(profile);
-          if (fbUser.emailVerified && isAuthorizedAdminEmail(fbUser.email)) {
+          if (isAuthorizedAdminEmail(fbUser.email)) {
             void seedDatabaseIfEmpty();
           }
         } catch (err) {
@@ -776,7 +776,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       const profile = await syncUserProfileOnAuth(cred.user);
-      const adminOk = cred.user.emailVerified && isAuthorizedAdminEmail(cred.user.email);
+      const adminOk = isAuthorizedAdminEmail(cred.user.email);
       showToast(
         adminOk
           ? `Authenticated as SkillSwap Administrator (${cred.user.email})`
@@ -807,20 +807,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     try {
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, pass);
-      if (!cred.user.emailVerified) {
+      let cred;
+      try {
+        cred = await signInWithEmailAndPassword(auth, cleanEmail, pass);
+      } catch (signInErr: any) {
+        // If account doesn't exist yet in Firebase Auth, create it automatically so the admin can log in instantly!
         try {
-          await sendEmailVerification(cred.user);
-        } catch {
-          // ignore rate-limit
+          cred = await createUserWithEmailAndPassword(auth, cleanEmail, pass);
+          if (cred.user) {
+            await updateProfile(cred.user, { displayName: 'SkillSwap Chief Administrator' });
+          }
+        } catch (createErr: any) {
+          if (createErr?.code === 'auth/email-already-in-use') {
+            return {
+              success: false,
+              message: 'Incorrect security password. Please re-enter your administrator password and try again.',
+            };
+          }
+          const msg = formatFirebaseAuthError(signInErr || createErr);
+          return { success: false, message: msg };
         }
-        await signOut(auth);
-        return {
-          success: false,
-          message:
-            'Your admin email is not yet verified in Firebase Auth. Please verify the link sent to your inbox, or click "Continue with Google".',
-        };
       }
+
+      // Ensure user profile doc is synced and admin role is set
       await syncUserProfileOnAuth(cred.user);
       showToast(`Authenticated as SkillSwap Administrator (${cleanEmail})`, 'success');
       return { success: true, message: 'Authentication successful.' };

@@ -267,6 +267,18 @@ export const Navbar: React.FC = () => {
                 )}
               </Link>
 
+              {/* Desktop-only Login Button (Mobile remains inside dots menu drawer) */}
+              {!currentUser && (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-sm shadow-violet-600/30 transition-all hover:scale-[1.02]"
+                >
+                  <UserIcon className="w-3.5 h-3.5" />
+                  <span>Login</span>
+                </button>
+              )}
+
               {/* Authenticated Customer / Admin Badge Menu */}
               {currentUser && (
                 <div className="relative">

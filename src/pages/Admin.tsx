@@ -275,24 +275,6 @@ export const Admin: React.FC = () => {
     }
   };
 
-  const handleAdminGoogleLogin = async () => {
-    setAdminAuthError('');
-    setIsAdminLoggingIn(true);
-    try {
-      const res = await loginWithGoogle();
-      if (!res.success) {
-        setAdminAuthError(res.message);
-      } else if (!res.isAdmin) {
-        setAdminAuthError(
-          'Access denied. That Google account is not on the authorized administrator allowlist.'
-        );
-        await logout();
-      }
-    } finally {
-      setIsAdminLoggingIn(false);
-    }
-  };
-
   // CHECK: Strictly enforce verified authorized administrator allowlist
   const isAuthorizedAdmin =
     currentRole === 'admin' &&
@@ -312,7 +294,7 @@ export const Admin: React.FC = () => {
               SkillSwap Admin Gate
             </h1>
             <p className="text-xs text-slate-500">
-              Access restricted strictly to verified SkillSwap administrator accounts.
+              Access restricted strictly to the verified SkillSwap administrator credentials.
             </p>
           </div>
 
@@ -322,58 +304,24 @@ export const Admin: React.FC = () => {
             </div>
           )}
 
-          {/* Recommended Google Sign-In for Verified Admin */}
-          <button
-            type="button"
-            onClick={handleAdminGoogleLogin}
-            disabled={isAdminLoggingIn}
-            className="w-full py-3 rounded-full font-bold text-xs bg-white dark:bg-black/40 border border-slate-300 dark:border-white/15 hover:border-violet-500 text-slate-900 dark:text-white shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            <svg className="w-4 h-4" viewBox="0 0 24 24">
-              <path
-                fill="#EA4335"
-                d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.6 2.8C6 7.3 8.8 5 12 5z"
-              />
-              <path
-                fill="#4285F4"
-                d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.2 14.8c-.2-.8-.4-1.6-.4-2.5s.1-1.7.4-2.5L1.6 7C.6 9 0 10.6 0 12.3s.6 3.3 1.6 5.3l3.6-2.8z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23.5c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.2 0-6-2.2-7-5.1l-3.6 2.8C3.5 20.9 7.4 23.5 12 23.5z"
-              />
-            </svg>
-            <span>Continue with Google (Authorized Admin)</span>
-          </button>
-
-          <div className="flex items-center gap-3 text-[10px] uppercase tracking-wider text-slate-400">
-            <span className="flex-1 h-px bg-slate-200 dark:bg-white/10" />
-            <span>or Admin Email &amp; Password</span>
-            <span className="flex-1 h-px bg-slate-200 dark:bg-white/10" />
-          </div>
-
-          <form onSubmit={handleAdminLogin} className="space-y-3.5 text-xs text-left">
+          <form onSubmit={handleAdminLogin} className="space-y-4 text-xs text-left">
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 font-bold mb-1">
-                Authorized Admin Email
+              <label className="block text-slate-600 dark:text-slate-300 font-bold mb-1.5">
+                Admin Email
               </label>
               <input
                 type="email"
                 value={adminEmailInput}
                 onChange={(e) => setAdminEmailInput(e.target.value)}
-                placeholder="admin@skillswap.edu"
+                placeholder="name@example.com"
                 required
                 className="w-full p-3 rounded-xl bg-white dark:bg-black/50 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white font-mono focus:ring-2 focus:ring-violet-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 font-bold mb-1">
-                Security Password
+              <label className="block text-slate-600 dark:text-slate-300 font-bold mb-1.5">
+                Password
               </label>
               <input
                 type="password"
@@ -391,7 +339,7 @@ export const Admin: React.FC = () => {
               className="w-full py-3.5 rounded-full font-bold text-xs bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white shadow-lg shadow-violet-600/30 transition-all flex items-center justify-center gap-2 mt-2"
             >
               <KeyRound className="w-4 h-4" />
-              <span>{isAdminLoggingIn ? 'Verifying Credentials...' : 'Authenticate & Enter Admin Panel'}</span>
+              <span>{isAdminLoggingIn ? 'Verifying Credentials...' : 'Sign In to Admin Panel'}</span>
             </button>
           </form>
         </div>

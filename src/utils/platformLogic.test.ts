@@ -18,13 +18,16 @@ import { parseVideoSource } from './videoUrlParser.ts';
 import type { Coupon, CustomLink, NewsUpdate } from '../types/index.ts';
 
 test('isAuthorizedAdminEmail grants access only to authorized admin emails', () => {
-  assert.equal(isAuthorizedAdminEmail('adminakillawap@gmail.com'), true);
-  assert.equal(isAuthorizedAdminEmail('  ADMINAKILLAWAP@GMAIL.COM '), true);
-  assert.equal(isAuthorizedAdminEmail('bakhtawarxbeenish@gmail.com'), true);
+  assert.equal(isAuthorizedAdminEmail('adminskilswap@gmail.com'), true);
+  assert.equal(isAuthorizedAdminEmail('adminskillswap@gmail.com'), true);
+  assert.equal(isAuthorizedAdminEmail('  ADMINSKILSWAP@GMAIL.COM '), true);
+  assert.equal(isAuthorizedAdminEmail('  ADMINSKILLSWAP@GMAIL.COM '), true);
   assert.equal(isAuthorizedAdminEmail('student@gmail.com'), false);
+  assert.equal(isAuthorizedAdminEmail('random@gmail.com'), false);
   assert.equal(isAuthorizedAdminEmail(''), false);
   assert.equal(isAuthorizedAdminEmail(null), false);
-  assert.ok(AUTHORIZED_ADMIN_EMAILS.includes('adminakillawap@gmail.com'));
+  assert.ok(AUTHORIZED_ADMIN_EMAILS.includes('adminskilswap@gmail.com'));
+  assert.ok(AUTHORIZED_ADMIN_EMAILS.includes('adminskillswap@gmail.com'));
 });
 
 test('getCourseAccessState keeps purchased course strictly locked until admin approves enrollment', () => {

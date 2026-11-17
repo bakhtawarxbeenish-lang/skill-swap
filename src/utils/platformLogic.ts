@@ -11,10 +11,8 @@ import {
 } from '../types';
 
 export const AUTHORIZED_ADMIN_EMAILS = [
+  'adminskilswap@gmail.com',
   'adminskillswap@gmail.com',
-  'adminakillawap@gmail.com',
-  'adminakillswap@gmail.com',
-  'bakhtawarxbeenish@gmail.com',
 ];
 
 export function isAuthorizedAdminEmail(email?: string | null): boolean {
