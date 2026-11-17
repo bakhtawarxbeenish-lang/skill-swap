@@ -29,6 +29,7 @@ export const Home: React.FC = () => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const featuredCourses = courses.filter((c) => c.isFeatured && c.status === 'published');
+  const visibleTeam = adminTeam.filter((m) => m.active !== false);
 
   const faqs = [
     {
@@ -77,7 +78,18 @@ export const Home: React.FC = () => {
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
-                Master High-Impact <span className="bg-gradient-to-r from-violet-600 to-indigo-500 bg-clip-text text-transparent">Tech & Design</span> with Industry Leaders.
+                {siteSettings.heroHeadline?.includes('Tech & Design') ? (
+                  <>
+                    {siteSettings.heroHeadline.split('Tech & Design')[0]}
+                    <span className="bg-gradient-to-r from-violet-600 to-indigo-500 bg-clip-text text-transparent">
+                      Tech &amp; Design
+                    </span>
+                    {siteSettings.heroHeadline.split('Tech & Design')[1]}
+                  </>
+                ) : (
+                  siteSettings.heroHeadline ||
+                  'Master High-Impact Tech & Design with Industry Leaders.'
+                )}
               </h1>
 
               <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl mx-auto lg:mx-0">
@@ -99,7 +111,7 @@ export const Home: React.FC = () => {
                   className="w-full sm:w-auto px-6 py-3.5 rounded-full font-semibold text-sm bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-white transition-all flex items-center justify-center gap-2"
                 >
                   <Users className="w-4 h-4 text-violet-500" />
-                  <span>Meet the 6 Leaders</span>
+                  <span>Meet the Core Team</span>
                 </Link>
               </div>
 
@@ -184,10 +196,10 @@ export const Home: React.FC = () => {
           </div>
           <div>
             <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              6
+              {visibleTeam.length}
             </div>
             <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 font-medium">
-              Admin & Academic Team
+              Core Academic Team
             </div>
           </div>
           <div>
@@ -344,23 +356,43 @@ export const Home: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-          {adminTeam.map((m) => (
+        <div
+          className={`grid gap-6 ${
+            visibleTeam.length === 1
+              ? 'grid-cols-1 max-w-md mx-auto'
+              : visibleTeam.length === 2
+              ? 'grid-cols-1 sm:grid-cols-2 max-w-3xl mx-auto'
+              : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+          }`}
+        >
+          {visibleTeam.map((m) => (
             <div
               key={m.id}
-              className="p-4 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 text-center space-y-2 hover:shadow-lg transition-all"
+              className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 hover:border-violet-500/40 hover:shadow-xl transition-all flex flex-col items-center text-center space-y-3"
             >
               <img
                 src={m.avatar}
                 alt={m.name}
-                className="w-16 h-16 rounded-full object-cover mx-auto ring-2 ring-violet-500/20"
+                className="w-20 h-20 rounded-2xl object-cover ring-2 ring-violet-500/25 shadow-sm"
               />
-              <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
-                {m.name}
+              <div className="space-y-1">
+                <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                  {m.name}
+                </h3>
+                <div className="text-xs text-violet-600 dark:text-violet-400 font-semibold">
+                  {m.roleTitle}
+                </div>
+                {m.specialty && (
+                  <div className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-600/10 text-violet-700 dark:text-violet-300">
+                    {m.specialty}
+                  </div>
+                )}
               </div>
-              <div className="text-[10px] text-violet-600 dark:text-violet-400 font-medium leading-tight">
-                {m.roleTitle}
-              </div>
+              {m.bio && (
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
+                  {m.bio}
+                </p>
+              )}
             </div>
           ))}
         </div>

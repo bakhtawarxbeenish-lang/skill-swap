@@ -1,10 +1,10 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
-import { FloatingRoleBar } from './components/layout/FloatingRoleBar';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { NewsBanner } from './components/ui/NewsBanner';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
-import { WhatsAppButton } from './components/ui/WhatsAppButton';
 import { Toast } from './components/ui/Toast';
 
 // Pages
@@ -27,9 +27,9 @@ const AppContent: React.FC = () => {
   const isAdminPage = location.pathname.startsWith('/admin');
 
   return (
-    <div className="flex flex-col min-h-screen bg-white dark:bg-[#0A0A0A] text-[#111111] dark:text-[#F2F2F2] transition-colors duration-200">
-      {/* Top Announcement Bar (Hidden on admin and learn pages) */}
-      {!isLearnPage && !isAdminPage && <FloatingRoleBar />}
+    <div className="flex flex-col min-h-screen bg-white dark:bg-[#0A0A0A] text-[#111111] dark:text-[#F2F2F2] transition-colors duration-200 overflow-x-hidden">
+      {/* Top Latest News & Announcement Bar (Hidden on admin and learn pages) */}
+      {!isLearnPage && !isAdminPage && <NewsBanner />}
 
       {/* Main Floating Glass Navbar (Hidden on full-screen /learn page) */}
       {!isLearnPage && <Navbar />}
@@ -65,10 +65,12 @@ const AppContent: React.FC = () => {
 
 export default function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
-        <AppContent />
-      </BrowserRouter>
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <BrowserRouter>
+          <AppContent />
+        </BrowserRouter>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

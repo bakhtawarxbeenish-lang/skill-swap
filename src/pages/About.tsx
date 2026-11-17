@@ -17,6 +17,7 @@ import {
 
 export const About: React.FC = () => {
   const { adminTeam, siteSettings } = useApp();
+  const visibleTeam = adminTeam.filter((m) => m.active !== false);
 
   const values = [
     {
@@ -98,8 +99,8 @@ export const About: React.FC = () => {
           <div className="text-xs sm:text-sm font-semibold text-slate-500 mt-1">Curriculum Completion</div>
         </div>
         <div>
-          <div className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white">6</div>
-          <div className="text-xs sm:text-sm font-semibold text-slate-500 mt-1">Dedicated Admin Council</div>
+          <div className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white">{visibleTeam.length}</div>
+          <div className="text-xs sm:text-sm font-semibold text-slate-500 mt-1">Core Leadership Team</div>
         </div>
       </section>
 
@@ -131,33 +132,53 @@ export const About: React.FC = () => {
         </div>
       </section>
 
-      {/* The 6 Core Members (PRD Page 3 & Page 12) */}
+      {/* Core Leadership Team */}
       <section className="space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-violet-600">Core Council</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-violet-600">Core Leadership</span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            Meet the 6 Leadership Members
+            Meet the Core Team Behind SkillSwap
           </h2>
           <p className="text-xs text-slate-500">
-            Our operational, academic, and financial decisions are governed by our 6-member leadership team.
+            Our operational, academic, and student support excellence is led directly by our dedicated core leadership team.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {adminTeam.map((m) => (
+        <div
+          className={`grid gap-6 ${
+            visibleTeam.length === 1
+              ? 'grid-cols-1 max-w-md mx-auto'
+              : visibleTeam.length === 2
+              ? 'grid-cols-1 sm:grid-cols-2 max-w-3xl mx-auto'
+              : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+          }`}
+        >
+          {visibleTeam.map((m) => (
             <div
               key={m.id}
-              className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 flex items-center gap-4 hover:shadow-lg transition-all"
+              className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 flex items-start gap-4 hover:shadow-lg transition-all"
             >
               <img
                 src={m.avatar}
                 alt={m.name}
                 className="w-16 h-16 rounded-2xl object-cover ring-2 ring-violet-500/30 shrink-0"
               />
-              <div className="space-y-1">
+              <div className="space-y-1.5 min-w-0">
                 <div className="font-bold text-sm text-slate-900 dark:text-white">{m.name}</div>
                 <div className="text-xs text-violet-600 dark:text-violet-400 font-semibold">{m.roleTitle}</div>
-                <div className="text-[11px] text-slate-400 font-mono">{m.email}</div>
+                {m.specialty && (
+                  <div className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-600/10 text-violet-700 dark:text-violet-300">
+                    {m.specialty}
+                  </div>
+                )}
+                {m.bio && (
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {m.bio}
+                  </p>
+                )}
+                {m.email && (
+                  <div className="text-[11px] text-slate-400 font-mono truncate">{m.email}</div>
+                )}
               </div>
             </div>
           ))}

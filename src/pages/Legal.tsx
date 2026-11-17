@@ -53,7 +53,7 @@ export const Legal: React.FC = () => {
 
             <h2 className="text-base font-bold text-slate-900 dark:text-white">1. Information We Collect</h2>
             <p>
-              When creating an account, enrolling in a course, or submitting a payment screenshot, Lumina Academy collects your full name, email address, phone/WhatsApp number, city, and transaction reference details. Payment screenshots are securely stored in private storage buckets accessible strictly by our authorized 6-member admin staff and you.
+              When creating an account, enrolling in a course, or submitting a payment screenshot, SkillSwap Academy collects your full name, email address, phone/WhatsApp number, city, and transaction reference details. Payment screenshots are securely stored in private storage rules accessible strictly by our authorized admin desk and you.
             </p>
 
             <h2 className="text-base font-bold text-slate-900 dark:text-white">2. Purpose of Data Processing</h2>
@@ -85,7 +85,7 @@ export const Legal: React.FC = () => {
 
             <h2 className="text-base font-bold text-slate-900 dark:text-white">2. Course Material Ownership</h2>
             <p>
-              All video lectures, project starter files, and documentation are proprietary intellectual property of Lumina Academy and its licensed instructors.
+              All video lectures, project starter files, and documentation are proprietary intellectual property of SkillSwap Academy and its licensed instructors.
             </p>
 
             <h2 className="text-base font-bold text-slate-900 dark:text-white">3. Certificate Verification</h2>
@@ -114,7 +114,7 @@ export const Legal: React.FC = () => {
 
             <h2 className="text-base font-bold text-slate-900 dark:text-white">2. 7-Day Satisfaction Refund Window</h2>
             <p>
-              If a student is not satisfied with the course quality within 7 days of course approval and has completed less than 25% of the curriculum, they can request a full refund to their original bank or wallet account by messaging support@lumina.edu or reaching out on WhatsApp.
+              If a student is not satisfied with the course quality within 7 days of course approval and has completed less than 25% of the curriculum, they can request a full refund to their original bank or wallet account by emailing support@skillswap.edu or reaching out on WhatsApp.
             </p>
 
             <h2 className="text-base font-bold text-slate-900 dark:text-white">3. Refund Processing Time</h2>

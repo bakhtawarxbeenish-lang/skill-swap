@@ -3,28 +3,31 @@ import { useApp } from '../context/AppContext';
 import { Mail, Phone, MapPin, MessageCircle, Send, CheckCircle2, Clock } from 'lucide-react';
 
 export const Contact: React.FC = () => {
-  const { siteSettings, sendMessage, showToast } = useApp();
+  const { siteSettings, showToast } = useApp();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [preparedMailto, setPreparedMailto] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !message.trim()) return;
 
-    sendMessage(name.trim(), email.trim(), subject.trim() || 'General Inquiry', message.trim());
-    setSubmitted(true);
-    setName('');
-    setEmail('');
-    setSubject('');
-    setMessage('');
+    const mailSubject = encodeURIComponent(
+      `[SkillSwap Support] ${subject.trim() || 'Student Inquiry'} — ${name.trim()}`
+    );
+    const mailBody = encodeURIComponent(
+      `Name: ${name.trim()}\nEmail: ${email.trim()}\n\nMessage:\n${message.trim()}`
+    );
+    const mailtoHref = `mailto:${siteSettings.supportEmail}?subject=${mailSubject}&body=${mailBody}`;
+    setPreparedMailto(mailtoHref);
+    showToast('Email draft ready! Click Open Email Client or chat via WhatsApp.', 'success');
   };
 
-  const whatsappUrl = `https://wa.me/${siteSettings.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-    siteSettings.whatsappMessage
+  const whatsappUrl = `https://wa.me/${(siteSettings.whatsappNumber || '+923008472910').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+    siteSettings.whatsappMessage || 'Hello SkillSwap Support!'
   )}`;
 
   return (
@@ -37,11 +40,11 @@ export const Contact: React.FC = () => {
           Get in Touch with Admissions & Support
         </h1>
         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-          Have questions about bank transfer confirmation, course curriculum, or corporate billing? Reach out to our academic team.
+          Have questions about bank transfer confirmation, course curriculum, or corporate billing? Reach out directly via WhatsApp, email, or telephone.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
         {/* Contact Info Cards */}
         <div className="lg:col-span-5 space-y-4">
           <div className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-4">
@@ -54,9 +57,14 @@ export const Contact: React.FC = () => {
                 <div className="w-9 h-9 rounded-xl bg-violet-600/10 text-violet-600 flex items-center justify-center shrink-0">
                   <Mail className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="text-[10px] text-slate-400 font-bold uppercase">Official Support Email</div>
-                  <div className="font-bold text-slate-900 dark:text-white text-sm">{siteSettings.supportEmail}</div>
+                  <a
+                    href={`mailto:${siteSettings.supportEmail}`}
+                    className="font-bold text-slate-900 dark:text-white text-sm hover:text-violet-600 break-all"
+                  >
+                    {siteSettings.supportEmail}
+                  </a>
                 </div>
               </div>
 
@@ -66,7 +74,12 @@ export const Contact: React.FC = () => {
                 </div>
                 <div>
                   <div className="text-[10px] text-slate-400 font-bold uppercase">Telephone & Inquiries</div>
-                  <div className="font-bold text-slate-900 dark:text-white text-sm">{siteSettings.supportPhone}</div>
+                  <a
+                    href={`tel:${siteSettings.supportPhone}`}
+                    className="font-bold text-slate-900 dark:text-white text-sm hover:text-emerald-600"
+                  >
+                    {siteSettings.supportPhone}
+                  </a>
                 </div>
               </div>
 
@@ -108,28 +121,51 @@ export const Contact: React.FC = () => {
           </div>
         </div>
 
-        {/* Contact Form */}
+        {/* Direct Email Dispatch Composer */}
         <div className="lg:col-span-7">
-          <div className="p-8 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 shadow-sm space-y-6">
+          <div className="p-6 sm:p-8 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 shadow-sm space-y-6">
             <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">
-              Send an Inquiry to the Academic Team
+              Compose Direct Email Inquiry
             </h3>
 
-            {submitted ? (
-              <div className="p-6 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 text-center space-y-3">
+            {preparedMailto ? (
+              <div className="p-6 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 text-center space-y-4">
                 <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
                 <div className="font-bold text-sm text-emerald-900 dark:text-emerald-100">
-                  Message Dispatched Successfully!
+                  Inquiry Prepared for {siteSettings.supportEmail}
                 </div>
-                <p className="text-xs text-emerald-800 dark:text-emerald-200 max-w-sm mx-auto">
-                  Our admissions coordinator has received your inquiry. You will receive an email response shortly.
+                <p className="text-xs text-emerald-800 dark:text-emerald-200 max-w-md mx-auto">
+                  Click below to open your email app with everything filled in, or message us directly on WhatsApp for fastest verification support.
                 </p>
-                <button
-                  onClick={() => setSubmitted(false)}
-                  className="px-4 py-2 rounded-full text-xs font-semibold bg-emerald-600 text-white"
-                >
-                  Send Another Message
-                </button>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <a
+                    href={preparedMailto}
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
+                  >
+                    Open Email Client
+                  </a>
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm"
+                  >
+                    Chat on WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreparedMailto(null);
+                      setName('');
+                      setEmail('');
+                      setSubject('');
+                      setMessage('');
+                    }}
+                    className="px-4 py-2 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline"
+                  >
+                    Write Another
+                  </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4 text-xs">
@@ -140,7 +176,7 @@ export const Contact: React.FC = () => {
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Farhan Ali"
+                      placeholder="Enter your full name"
                       required
                       className="w-full p-3 rounded-xl bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10"
                     />
@@ -151,7 +187,7 @@ export const Contact: React.FC = () => {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. farhan@gmail.com"
+                      placeholder="you@example.com"
                       required
                       className="w-full p-3 rounded-xl bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10"
                     />
@@ -186,7 +222,7 @@ export const Contact: React.FC = () => {
                   className="px-6 py-3 rounded-full text-xs font-bold bg-[#6750A4] hover:bg-violet-700 text-white shadow-md flex items-center gap-2 transition-all hover:scale-105"
                 >
                   <Send className="w-4 h-4" />
-                  <span>Send Message to Support</span>
+                  <span>Prepare Support Email</span>
                 </button>
               </form>
             )}

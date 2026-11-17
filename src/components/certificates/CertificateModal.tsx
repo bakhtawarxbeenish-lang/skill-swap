@@ -115,7 +115,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 <div className="text-[10px] text-slate-500 uppercase">Lead Instructor</div>
               </div>
 
-              {/* Official Lumina Gold Seal */}
+              {/* Official SkillSwap Gold Seal */}
               <div className="flex flex-col items-center justify-center">
                 <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-amber-400 via-amber-300 to-yellow-500 shadow-md flex items-center justify-center text-amber-950 border-2 border-amber-600">
                   <Award className="w-8 h-8" />

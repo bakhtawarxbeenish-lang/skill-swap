@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { isAuthorizedAdminEmail } from '../../utils/platformLogic';
+import { AnimatedDotsMenuIcon } from '../ui/AnimatedDotsMenuIcon';
 import {
   GraduationCap,
   ShoppingCart,
   Moon,
   Sun,
-  Menu,
   X,
   ChevronDown,
   User as UserIcon,
@@ -17,8 +18,6 @@ import {
   Layers,
   ArrowRight,
   ShieldCheck,
-  Sparkles,
-  Lock,
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
@@ -32,11 +31,9 @@ export const Navbar: React.FC = () => {
     cart,
     categories,
     logout,
-    loginAsStudent,
     loginWithStudentCredentials,
     loginWithGoogle,
     loginAdminWithCredentials,
-    primaryAdminCredential,
     showToast,
   } = useApp();
 
@@ -49,6 +46,7 @@ export const Navbar: React.FC = () => {
   const [emailInput, setEmailInput] = useState('');
   const [passInput, setPassInput] = useState('');
   const [nameInput, setNameInput] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -74,7 +72,7 @@ export const Navbar: React.FC = () => {
     { label: 'Contact', href: '/contact' },
   ];
 
-  const handleAuthSubmit = (e: React.FormEvent) => {
+  const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = emailInput.trim().toLowerCase();
     const cleanPass = passInput.trim();
@@ -84,34 +82,55 @@ export const Navbar: React.FC = () => {
       return;
     }
 
-    // Check if this is the authorized master administrator credentials
-    const isAdminEmail =
-      cleanEmail === primaryAdminCredential.email.toLowerCase() ||
-      cleanEmail === primaryAdminCredential.fallbackEmail.toLowerCase();
+    setIsSubmitting(true);
+    try {
+      if (isAuthorizedAdminEmail(cleanEmail)) {
+        const res = await loginAdminWithCredentials(cleanEmail, cleanPass);
+        if (res.success) {
+          setAuthModalOpen(false);
+          setEmailInput('');
+          setPassInput('');
+          setNameInput('');
+          navigate('/admin');
+        } else {
+          showToast(res.message, 'error');
+        }
+        return;
+      }
 
-    if (isAdminEmail) {
-      const res = loginAdminWithCredentials(cleanEmail, cleanPass);
+      const res = await loginWithStudentCredentials(
+        cleanEmail,
+        cleanPass,
+        nameInput,
+        authMode === 'signup'
+      );
       if (res.success) {
-        showToast('Authorized as Master Admin! Opening Admin Panel...', 'success');
         setAuthModalOpen(false);
         setEmailInput('');
         setPassInput('');
         setNameInput('');
-        navigate('/admin');
-        return;
-      } else {
-        showToast(res.message, 'error');
-        return;
+        navigate('/account');
       }
+    } finally {
+      setIsSubmitting(false);
     }
+  };
 
-    // Regular student login
-    loginWithStudentCredentials(cleanEmail, cleanPass, nameInput);
-    setAuthModalOpen(false);
-    setEmailInput('');
-    setPassInput('');
-    setNameInput('');
-    navigate('/account');
+  const handleGoogleSignIn = async () => {
+    setIsSubmitting(true);
+    try {
+      const res = await loginWithGoogle();
+      if (res.success) {
+        setAuthModalOpen(false);
+        if (res.isAdmin) {
+          navigate('/admin');
+        } else {
+          navigate('/account');
+        }
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -124,14 +143,14 @@ export const Navbar: React.FC = () => {
               : 'bg-white/90 dark:bg-[#121214]/90 backdrop-blur-xl shadow-md py-3 px-4 sm:px-6 border-slate-200/70 dark:border-white/10'
           }`}
         >
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-3 sm:gap-4">
             {/* SkillSwap Brand Logo */}
-            <Link to="/" className="flex items-center gap-2.5 group">
+            <Link to="/" className="flex items-center gap-2.5 group shrink-0">
               <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-violet-600 via-indigo-600 to-purple-500 flex items-center justify-center text-white shadow-md shadow-violet-500/25 group-hover:scale-105 transition-transform">
                 <GraduationCap className="w-5 h-5" />
               </div>
               <div className="flex flex-col">
-                <span className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center">
+                <span className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center">
                   Skill<span className="text-violet-600 dark:text-violet-400">Swap</span>
                   <span className="w-1.5 h-1.5 rounded-full bg-violet-600 ml-0.5" />
                 </span>
@@ -163,6 +182,7 @@ export const Navbar: React.FC = () => {
               {/* Categories Dropdown */}
               <div className="relative">
                 <button
+                  type="button"
                   onClick={() => setCategoriesOpen((prev) => !prev)}
                   className="flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-all"
                 >
@@ -206,27 +226,29 @@ export const Navbar: React.FC = () => {
             </nav>
 
             {/* Right Action Bar */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3">
               {/* Currency Toggle */}
               <button
+                type="button"
                 onClick={toggleCurrency}
-                className="px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title="Toggle Currency (PKR / USD)"
               >
                 {currency}
               </button>
 
-              {/* Working Dark / Light Mode Button with Visual Switch */}
+              {/* Working Dark / Light Mode Button */}
               <button
+                type="button"
                 onClick={toggleDarkMode}
                 className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors border border-transparent hover:border-slate-200 dark:hover:border-white/10"
                 aria-label="Toggle dark and light mode"
                 title={`Switch to ${isDark ? 'Light' : 'Dark'} Mode`}
               >
                 {isDark ? (
-                  <Sun className="w-4 h-4 text-amber-300 transition-transform rotate-0 hover:rotate-90 duration-300" />
+                  <Sun className="w-4 h-4 text-amber-300 transition-transform hover:rotate-90 duration-300" />
                 ) : (
-                  <Moon className="w-4 h-4 text-slate-700 transition-transform rotate-0 hover:-rotate-12 duration-300" />
+                  <Moon className="w-4 h-4 text-slate-700 transition-transform hover:-rotate-12 duration-300" />
                 )}
               </button>
 
@@ -244,16 +266,23 @@ export const Navbar: React.FC = () => {
                 )}
               </Link>
 
-              {/* Student Avatar Menu (NO ADMIN ACCESS IN CUSTOMER PANEL) */}
+              {/* Authenticated Customer / Admin Badge Menu */}
               {currentUser ? (
                 <div className="relative">
                   <button
+                    type="button"
                     onClick={() => setUserDropdownOpen((prev) => !prev)}
-                    className="flex items-center gap-2 p-1 pl-2.5 rounded-full border border-slate-200 dark:border-white/10 hover:border-violet-400 transition-all bg-slate-50 dark:bg-white/5"
+                    aria-label="Open account menu"
+                    className="flex items-center gap-2 p-1 pl-2 sm:pl-2.5 rounded-full border border-slate-200 dark:border-white/10 hover:border-violet-400 transition-all bg-slate-50 dark:bg-white/5"
                   >
-                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 hidden sm:inline max-w-[100px] truncate">
-                      {currentUser.name.split(' ')[0]}
-                    </span>
+                    <div className="hidden sm:flex flex-col items-start text-left max-w-[130px]">
+                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate w-full leading-tight">
+                        {currentUser.name}
+                      </span>
+                      <span className="text-[9px] text-slate-500 dark:text-slate-400 truncate w-full leading-tight">
+                        {currentUser.email}
+                      </span>
+                    </div>
                     <img
                       src={currentUser.photoURL}
                       alt={currentUser.name}
@@ -264,7 +293,7 @@ export const Navbar: React.FC = () => {
 
                   {userDropdownOpen && (
                     <div
-                      className="absolute right-0 mt-3 w-56 glass-dropdown rounded-3xl p-2.5 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 border border-slate-200 dark:border-white/10"
+                      className="absolute right-0 mt-3 w-60 glass-dropdown rounded-3xl p-2.5 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 border border-slate-200 dark:border-white/10"
                       onMouseLeave={() => setUserDropdownOpen(false)}
                     >
                       <div className="px-3 py-2 border-b border-slate-200/80 dark:border-white/10 mb-1">
@@ -276,7 +305,6 @@ export const Navbar: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Pure customer links only! */}
                       <Link
                         to="/account?tab=courses"
                         onClick={() => setUserDropdownOpen(false)}
@@ -310,10 +338,9 @@ export const Navbar: React.FC = () => {
                         className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
                       >
                         <UserIcon className="w-4 h-4 text-sky-500" />
-                        <span>Student Profile</span>
+                        <span>Customer Profile</span>
                       </Link>
 
-                      {/* If logged in user is admin, show convenient direct shortcut */}
                       {currentRole === 'admin' && (
                         <Link
                           to="/admin"
@@ -327,8 +354,9 @@ export const Navbar: React.FC = () => {
 
                       <div className="pt-1 mt-1 border-t border-slate-200/80 dark:border-white/10">
                         <button
-                          onClick={() => {
-                            logout();
+                          type="button"
+                          onClick={async () => {
+                            await logout();
                             setUserDropdownOpen(false);
                             navigate('/');
                           }}
@@ -343,6 +371,7 @@ export const Navbar: React.FC = () => {
                 </div>
               ) : (
                 <button
+                  type="button"
                   onClick={() => setAuthModalOpen(true)}
                   className="px-4 py-2 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md hover:shadow-violet-600/30 transition-all duration-200"
                 >
@@ -350,13 +379,15 @@ export const Navbar: React.FC = () => {
                 </button>
               )}
 
-              {/* Mobile menu trigger */}
+              {/* Animated dots menu trigger */}
               <button
+                type="button"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
-                className="md:hidden w-9 h-9 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                className="group md:hidden w-9 h-9 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
                 aria-label="Toggle mobile menu"
+                aria-expanded={mobileMenuOpen}
               >
-                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                <AnimatedDotsMenuIcon isOpen={mobileMenuOpen} />
               </button>
             </div>
           </div>
@@ -364,6 +395,24 @@ export const Navbar: React.FC = () => {
           {/* Mobile drawer (Tablet & Mobile Optimized) */}
           {mobileMenuOpen && (
             <div className="md:hidden pt-4 pb-3 border-t border-slate-200/60 dark:border-white/10 mt-3 flex flex-col gap-1.5 animate-in fade-in slide-in-from-top-2">
+              {currentUser && (
+                <div className="mx-2 mb-2 p-3 rounded-2xl bg-violet-600/10 border border-violet-500/20 flex items-center gap-3">
+                  <img
+                    src={currentUser.photoURL}
+                    alt={currentUser.name}
+                    className="w-9 h-9 rounded-full object-cover shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                      {currentUser.name}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                      {currentUser.email}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {navLinks.map((link) => (
                 <Link
                   key={link.href}
@@ -379,16 +428,18 @@ export const Navbar: React.FC = () => {
               <div className="pt-2 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-between px-4 py-1.5">
                 <span className="text-xs text-slate-500 font-medium">Display Theme</span>
                 <button
+                  type="button"
                   onClick={toggleDarkMode}
                   className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200"
                 >
-                  {isDark ? '☀️ Light Mode' : '🌙 Dark Mode'}
+                  {isDark ? 'Light Mode' : 'Dark Mode'}
                 </button>
               </div>
 
               <div className="flex items-center justify-between px-4 py-1.5">
                 <span className="text-xs text-slate-500 font-medium">Currency</span>
                 <button
+                  type="button"
                   onClick={toggleCurrency}
                   className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200"
                 >
@@ -399,6 +450,7 @@ export const Navbar: React.FC = () => {
               {!currentUser ? (
                 <div className="pt-2 px-4">
                   <button
+                    type="button"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       setAuthModalOpen(true);
@@ -415,7 +467,7 @@ export const Navbar: React.FC = () => {
                     onClick={() => setMobileMenuOpen(false)}
                     className="w-full py-2.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white flex items-center justify-center gap-2"
                   >
-                    <span>Student Portal</span>
+                    <span>Customer Portal</span>
                   </Link>
                   {currentRole === 'admin' && (
                     <Link
@@ -434,7 +486,7 @@ export const Navbar: React.FC = () => {
         </div>
       </header>
 
-      {/* Customer Authentication Gateway Modal */}
+      {/* Customer & Authorized Admin Authentication Gateway Modal */}
       {authModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in">
           <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 space-y-5">
@@ -444,11 +496,13 @@ export const Navbar: React.FC = () => {
                   <GraduationCap className="w-4 h-4" />
                 </div>
                 <span className="font-extrabold text-base text-slate-900 dark:text-white">
-                  SkillSwap Student Gateway
+                  SkillSwap Account Gateway
                 </span>
               </div>
               <button
+                type="button"
                 onClick={() => setAuthModalOpen(false)}
+                aria-label="Close login modal"
                 className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600"
               >
                 <X className="w-4 h-4" />
@@ -460,7 +514,9 @@ export const Navbar: React.FC = () => {
                 type="button"
                 onClick={() => setAuthMode('signin')}
                 className={`flex-1 py-1.5 rounded-full transition-all ${
-                  authMode === 'signin' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500'
+                  authMode === 'signin'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500'
                 }`}
               >
                 Sign In
@@ -469,7 +525,9 @@ export const Navbar: React.FC = () => {
                 type="button"
                 onClick={() => setAuthMode('signup')}
                 className={`flex-1 py-1.5 rounded-full transition-all ${
-                  authMode === 'signup' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500'
+                  authMode === 'signup'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500'
                 }`}
               >
                 Create Account
@@ -478,11 +536,10 @@ export const Navbar: React.FC = () => {
 
             {/* Google Authentication Gateway */}
             <button
-              onClick={() => {
-                loginWithGoogle();
-                setAuthModalOpen(false);
-              }}
-              className="w-full py-2.5 rounded-full border border-slate-300 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors shadow-sm"
+              type="button"
+              disabled={isSubmitting}
+              onClick={handleGoogleSignIn}
+              className="w-full py-2.5 rounded-full border border-slate-300 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-60"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path
@@ -519,7 +576,7 @@ export const Navbar: React.FC = () => {
                     type="text"
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
-                    placeholder="e.g. Daniyal Khan"
+                    placeholder="Enter your full name"
                     required
                     className="w-full p-2.5 rounded-xl border bg-white dark:bg-black/50 border-slate-300 dark:border-white/10"
                   />
@@ -532,7 +589,7 @@ export const Navbar: React.FC = () => {
                   type="email"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="student@example.com"
+                  placeholder="you@example.com"
                   required
                   className="w-full p-2.5 rounded-xl border bg-white dark:bg-black/50 border-slate-300 dark:border-white/10"
                 />
@@ -552,23 +609,16 @@ export const Navbar: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md transition-all mt-2"
+                disabled={isSubmitting}
+                className="w-full py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white shadow-md transition-all mt-2"
               >
-                {authMode === 'signin' ? 'Sign In to SkillSwap' : 'Create Free Student Account'}
+                {isSubmitting
+                  ? 'Please wait...'
+                  : authMode === 'signin'
+                  ? 'Sign In to SkillSwap'
+                  : 'Create Free Account'}
               </button>
             </form>
-
-            <div className="pt-2 text-center">
-              <button
-                onClick={() => {
-                  loginAsStudent();
-                  setAuthModalOpen(false);
-                }}
-                className="text-[11px] text-violet-600 dark:text-violet-400 font-semibold hover:underline"
-              >
-                Demo: Quick Login as Aisha Tariq (Pre-enrolled)
-              </button>
-            </div>
           </div>
         </div>
       )}

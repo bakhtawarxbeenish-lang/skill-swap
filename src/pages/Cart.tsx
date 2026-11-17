@@ -182,7 +182,7 @@ export const Cart: React.FC = () => {
               <div className="text-xs font-bold text-slate-500 mb-2 flex items-center justify-between">
                 <span>Apply Promo Code:</span>
                 <span className="text-[10px] text-violet-600 dark:text-violet-400 font-mono">
-                  Try: WELCOME20 or LUMINA1000
+                  Try: SWAP20 or SKILL1000
                 </span>
               </div>
 
@@ -206,7 +206,7 @@ export const Cart: React.FC = () => {
                       type="text"
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                      placeholder="e.g. WELCOME20"
+                      placeholder="e.g. SWAP20"
                       className="flex-1 px-3.5 py-2.5 rounded-full text-xs font-mono bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white uppercase focus:outline-none focus:ring-2 focus:ring-violet-500"
                     />
                     <button

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { filterCustomLinks } from '../utils/platformLogic';
+import { compressReceiptFile } from '../utils/imageCompressor';
 import {
   User as UserIcon,
   BookOpen,
@@ -9,20 +11,16 @@ import {
   Award,
   Settings as SettingsIcon,
   LayoutDashboard,
-  CheckCircle,
-  Clock,
   AlertCircle,
   UploadCloud,
   FileText,
-  Printer,
-  Sparkles,
   ExternalLink,
-  ChevronRight,
-  Shield,
-  HelpCircle,
   LogOut,
   X,
   Lock,
+  Mail,
+  MessageCircle,
+  Link2,
 } from 'lucide-react';
 import { InvoiceModal } from '../components/orders/InvoiceModal';
 import { CertificateModal } from '../components/certificates/CertificateModal';
@@ -31,7 +29,6 @@ import { Order, Course } from '../types';
 export const Account: React.FC = () => {
   const {
     currentUser,
-    loginAsStudent,
     loginWithStudentCredentials,
     loginWithGoogle,
     updateUserProfile,
@@ -42,6 +39,7 @@ export const Account: React.FC = () => {
     toggleWishlist,
     formatPrice,
     submitPaymentProof,
+    siteSettings,
     showToast,
     logout,
   } = useApp();
@@ -49,6 +47,8 @@ export const Account: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = searchParams.get('tab') || 'dashboard';
   const navigate = useNavigate();
+
+  const customerCustomLinks = filterCustomLinks(siteSettings.customLinks, 'customer');
 
   // Modals
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<Order | null>(null);
@@ -62,12 +62,14 @@ export const Account: React.FC = () => {
   const [reuploadingOrder, setReuploadingOrder] = useState<Order | null>(null);
   const [newProofImage, setNewProofImage] = useState<string | null>(null);
   const [newTransactionId, setNewTransactionId] = useState('');
+  const [isReuploading, setIsReuploading] = useState(false);
 
   // Login form for visitor viewing account
   const [authEmail, setAuthEmail] = useState('');
   const [authPass, setAuthPass] = useState('');
   const [authName, setAuthName] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
+  const [isAuthBusy, setIsAuthBusy] = useState(false);
 
   // Profile edit state
   const [profileName, setProfileName] = useState(currentUser?.name || '');
@@ -86,27 +88,49 @@ export const Account: React.FC = () => {
     }
   }, [currentUser]);
 
-  // If visitor is not logged in, show student authentication gateway
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authEmail.trim() || !authPass.trim()) return;
+    setIsAuthBusy(true);
+    try {
+      await loginWithStudentCredentials(authEmail, authPass, authName, isRegistering);
+    } finally {
+      setIsAuthBusy(false);
+    }
+  };
+
+  const handleGooglePortalLogin = async () => {
+    setIsAuthBusy(true);
+    try {
+      await loginWithGoogle();
+    } finally {
+      setIsAuthBusy(false);
+    }
+  };
+
+  // If visitor is not logged in, show real Firebase authentication gateway
   if (!currentUser) {
     return (
-      <div className="max-w-md mx-auto px-4 py-16 space-y-6">
+      <div className="max-w-md mx-auto px-4 py-14 space-y-6">
         <div className="rounded-3xl p-6 sm:p-8 glass-panel border border-slate-200/80 dark:border-white/10 shadow-2xl text-center space-y-5">
           <div className="w-14 h-14 rounded-2xl bg-violet-600/10 text-violet-600 dark:text-violet-400 flex items-center justify-center mx-auto">
             <Lock className="w-7 h-7" />
           </div>
 
           <div className="space-y-1">
-            <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-              SkillSwap Student Portal
-            </h2>
+            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+              SkillSwap Customer Portal
+            </h1>
             <p className="text-xs text-slate-500">
-              Sign in to access your purchased video lessons, bank order receipts, and verified certificates.
+              Sign in with Google or Email to access your enrolled masterclasses, bank receipts, and verified certificates.
             </p>
           </div>
 
           <button
-            onClick={loginWithGoogle}
-            className="w-full py-2.5 rounded-full border border-slate-300 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors shadow-sm"
+            type="button"
+            disabled={isAuthBusy}
+            onClick={handleGooglePortalLogin}
+            className="w-full py-2.5 rounded-full border border-slate-300 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors shadow-sm disabled:opacity-60"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -123,14 +147,7 @@ export const Account: React.FC = () => {
             <div className="flex-1 h-px bg-slate-200 dark:bg-white/10" />
           </div>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!authEmail.trim() || !authPass.trim()) return;
-              loginWithStudentCredentials(authEmail, authPass, authName);
-            }}
-            className="space-y-3 text-xs text-left"
-          >
+          <form onSubmit={handleAuthSubmit} className="space-y-3 text-xs text-left">
             {isRegistering && (
               <div>
                 <label className="block text-slate-500 font-bold mb-1">Your Full Name</label>
@@ -138,7 +155,7 @@ export const Account: React.FC = () => {
                   type="text"
                   value={authName}
                   onChange={(e) => setAuthName(e.target.value)}
-                  placeholder="e.g. Daniyal Khan"
+                  placeholder="Enter your full name"
                   required
                   className="w-full p-2.5 rounded-xl border bg-white dark:bg-black/50 border-slate-300 dark:border-white/10"
                 />
@@ -150,7 +167,7 @@ export const Account: React.FC = () => {
                 type="email"
                 value={authEmail}
                 onChange={(e) => setAuthEmail(e.target.value)}
-                placeholder="student@example.com"
+                placeholder="you@example.com"
                 required
                 className="w-full p-2.5 rounded-xl border bg-white dark:bg-black/50 border-slate-300 dark:border-white/10"
               />
@@ -169,24 +186,24 @@ export const Account: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md transition-all mt-2"
+              disabled={isAuthBusy}
+              className="w-full py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white shadow-md transition-all mt-2"
             >
-              {isRegistering ? 'Register as Student' : 'Sign In as Student'}
+              {isAuthBusy
+                ? 'Authenticating...'
+                : isRegistering
+                ? 'Create Free Account'
+                : 'Sign In to Customer Portal'}
             </button>
           </form>
 
-          <div className="pt-2 flex flex-col gap-2 text-center text-xs">
+          <div className="pt-2 text-center text-xs">
             <button
+              type="button"
               onClick={() => setIsRegistering(!isRegistering)}
-              className="text-slate-500 hover:underline"
+              className="text-violet-600 dark:text-violet-400 font-semibold hover:underline"
             >
-              {isRegistering ? 'Already have an account? Sign In' : "Don't have an account? Register"}
-            </button>
-            <button
-              onClick={loginAsStudent}
-              className="text-[11px] text-violet-600 dark:text-violet-400 font-bold hover:underline"
-            >
-              Quick Test: Sign In as Aisha Tariq (Demo Student)
+              {isRegistering ? 'Already have an account? Sign In' : "Don't have an account? Create Account"}
             </button>
           </div>
         </div>
@@ -206,9 +223,9 @@ export const Account: React.FC = () => {
     setSearchParams({ tab });
   };
 
-  const handleProfileSave = (e: React.FormEvent) => {
+  const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateUserProfile({
+    await updateUserProfile({
       name: profileName,
       phone: profilePhone,
       city: profileCity,
@@ -217,16 +234,32 @@ export const Account: React.FC = () => {
     });
   };
 
-  const handleReuploadSubmit = (e: React.FormEvent) => {
+  const handleReuploadFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressReceiptFile(file);
+      setNewProofImage(compressed);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to process image.', 'error');
+    }
+  };
+
+  const handleReuploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reuploadingOrder || !newProofImage || !newTransactionId.trim()) {
       showToast('Please provide both new receipt image and Transaction ID.', 'error');
       return;
     }
-    submitPaymentProof(reuploadingOrder.id, newProofImage, newTransactionId.trim());
-    setReuploadingOrder(null);
-    setNewProofImage(null);
-    setNewTransactionId('');
+    setIsReuploading(true);
+    try {
+      await submitPaymentProof(reuploadingOrder.id, newProofImage, newTransactionId.trim());
+      setReuploadingOrder(null);
+      setNewProofImage(null);
+      setNewTransactionId('');
+    } finally {
+      setIsReuploading(false);
+    }
   };
 
   // Pure customer navigation items (ZERO ADMIN LINKS)
@@ -236,32 +269,47 @@ export const Account: React.FC = () => {
     { id: 'orders', label: 'Orders & Receipts', icon: ShoppingBag, badge: studentOrders.length },
     { id: 'wishlist', label: 'Saved Wishlist', icon: Heart, badge: wishlistCourses.length },
     { id: 'certificates', label: 'Certificates', icon: Award, badge: completedCoursesCount },
-    { id: 'profile', label: 'Student Profile', icon: UserIcon },
+    { id: 'profile', label: 'Customer Profile', icon: UserIcon },
     { id: 'settings', label: 'Settings', icon: SettingsIcon },
   ];
 
+  const whatsappUrl = siteSettings.whatsappNumber
+    ? `https://wa.me/${siteSettings.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+        siteSettings.whatsappMessage || 'Hello SkillSwap Support!'
+      )}`
+    : null;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-8">
-      {/* Top Welcome Card */}
-      <div className="rounded-3xl p-6 sm:p-8 glass-panel border border-slate-200/80 dark:border-white/10 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="flex items-center gap-4 text-center md:text-left">
+      {/* Top Welcome Card with Prominent Customer Name & Email Display */}
+      <div className="rounded-3xl p-5 sm:p-8 glass-panel border border-slate-200/80 dark:border-white/10 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left min-w-0">
           <img
             src={currentUser.photoURL}
             alt={currentUser.name}
-            className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover ring-4 ring-violet-500/20 shadow-md"
+            className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover ring-4 ring-violet-500/20 shadow-md shrink-0"
           />
-          <div className="space-y-1">
-            <div className="flex items-center justify-center md:justify-start gap-2">
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-                Welcome, {currentUser.name}!
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white truncate">
+                {currentUser.name}
               </h1>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                SkillSwap Student
+                Verified Customer
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {currentUser.email} • {currentUser.city || 'Lahore'}, {currentUser.country || 'Pakistan'}
-            </p>
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5 font-medium break-all">
+                <Mail className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                {currentUser.email}
+              </span>
+              {(currentUser.city || currentUser.country) && (
+                <span className="text-slate-400">
+                  • {currentUser.city || 'Pakistan'}
+                  {currentUser.city && currentUser.country ? `, ${currentUser.country}` : ''}
+                </span>
+              )}
+            </div>
             {currentUser.bio && (
               <p className="text-xs text-slate-600 dark:text-slate-300 max-w-lg italic">
                 "{currentUser.bio}"
@@ -271,7 +319,7 @@ export const Account: React.FC = () => {
         </div>
 
         {/* Quick progress summary */}
-        <div className="flex items-center gap-6 text-center border-t md:border-t-0 md:border-l border-slate-200/80 dark:border-white/10 pt-4 md:pt-0 md:pl-8">
+        <div className="flex items-center gap-6 text-center border-t md:border-t-0 md:border-l border-slate-200/80 dark:border-white/10 pt-4 md:pt-0 md:pl-8 shrink-0">
           <div>
             <div className="text-2xl font-extrabold text-violet-600 dark:text-violet-400">
               {studentEnrollments.length}
@@ -361,8 +409,9 @@ export const Account: React.FC = () => {
 
             <div className="pt-3 mt-2 border-t border-slate-200/60 dark:border-white/10">
               <button
-                onClick={() => {
-                  logout();
+                type="button"
+                onClick={async () => {
+                  await logout();
                   navigate('/');
                 }}
                 className="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors"
@@ -420,20 +469,20 @@ export const Account: React.FC = () => {
                     if (!activeCourse) return null;
                     return (
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-4 min-w-0">
                           <img
                             src={activeCourse.thumbnail}
                             alt={activeCourse.title}
                             className="w-20 h-14 rounded-2xl object-cover shrink-0"
                           />
-                          <div>
+                          <div className="min-w-0">
                             <div className="font-bold text-sm text-slate-900 dark:text-white line-clamp-1">
                               {activeCourse.title}
                             </div>
                             <div className="text-xs text-slate-500 mt-0.5">
                               {activeEnroll.completedLessons.length} of {activeCourse.lessonsCount} lessons ({activeEnroll.progress}%)
                             </div>
-                            <div className="w-48 sm:w-64 h-2 rounded-full bg-slate-200 dark:bg-white/10 mt-2 overflow-hidden">
+                            <div className="w-44 sm:w-64 h-2 rounded-full bg-slate-200 dark:bg-white/10 mt-2 overflow-hidden">
                               <div
                                 className="h-full bg-violet-600 rounded-full transition-all duration-500"
                                 style={{ width: `${activeEnroll.progress}%` }}
@@ -453,6 +502,73 @@ export const Account: React.FC = () => {
                   })()}
                 </div>
               )}
+
+              {/* Customer Account Details + Admin-Managed Links & WhatsApp Desk */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-5 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Customer Account Details
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTab('profile')}
+                      className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline"
+                    >
+                      Edit Profile
+                    </button>
+                  </div>
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">Full Name:</span>
+                      <span className="font-bold text-slate-900 dark:text-white text-right">{currentUser.name}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">Email Address:</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right break-all">{currentUser.email}</span>
+                    </div>
+                    {currentUser.phone && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500">Phone:</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-300">{currentUser.phone}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Admin-managed Links & WhatsApp Support */}
+                <div className="p-5 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+                    Resources & Direct Support
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {whatsappUrl && (
+                      <a
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-all"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>WhatsApp Support</span>
+                      </a>
+                    )}
+                    {customerCustomLinks.map((cl) => (
+                      <a
+                        key={cl.id}
+                        href={cl.url}
+                        target={cl.url.startsWith('http') ? '_blank' : undefined}
+                        rel={cl.url.startsWith('http') ? 'noopener noreferrer' : undefined}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-white dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 hover:border-violet-500 transition-colors"
+                      >
+                        <Link2 className="w-3.5 h-3.5 text-violet-500" />
+                        <span>{cl.label}</span>
+                        {cl.url.startsWith('http') && <ExternalLink className="w-3 h-3 opacity-60" />}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -529,10 +645,27 @@ export const Account: React.FC = () => {
                     );
                   })}
                 </div>
+              ) : underReviewOrdersCount > 0 ? (
+                <div className="p-8 sm:p-10 text-center rounded-3xl bg-sky-500/10 border border-sky-500/20 space-y-3">
+                  <Lock className="w-10 h-10 text-sky-500 mx-auto" />
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    {underReviewOrdersCount} Course Purchase{underReviewOrdersCount > 1 ? 's' : ''} Awaiting Admin Approval
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+                    Your courses stay locked until an administrator verifies your bank receipt. Once approved, they unlock here automatically.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab('orders')}
+                    className="px-5 py-2.5 rounded-full text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white inline-block"
+                  >
+                    Track Order Status
+                  </button>
+                </div>
               ) : (
                 <div className="p-12 text-center rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] space-y-3">
                   <BookOpen className="w-12 h-12 text-slate-400 mx-auto" />
-                  <div className="font-bold text-slate-800 dark:text-white">No courses yet</div>
+                  <div className="font-bold text-slate-800 dark:text-white">No unlocked courses yet</div>
                   <Link to="/courses" className="px-5 py-2.5 rounded-full text-xs font-bold bg-violet-600 text-white inline-block">
                     Explore Masterclasses
                   </Link>
@@ -595,6 +728,15 @@ export const Account: React.FC = () => {
                         )}
                       </div>
                     </div>
+
+                    {ord.status === 'under_review' && (
+                      <div className="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-800 dark:text-sky-300 flex items-center gap-2">
+                        <Lock className="w-4 h-4 text-sky-500 shrink-0" />
+                        <span>
+                          Receipt uploaded. Included courses remain locked until an admin approves this payment.
+                        </span>
+                      </div>
+                    )}
 
                     {ord.status === 'rejected' && (
                       <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-800 dark:text-rose-300 space-y-2">
@@ -882,13 +1024,7 @@ export const Account: React.FC = () => {
                 <input
                   type="file"
                   accept="image/*,application/pdf"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const r = new FileReader();
-                    r.onload = () => setNewProofImage(r.result as string);
-                    r.readAsDataURL(file);
-                  }}
+                  onChange={handleReuploadFileChange}
                   className="w-full text-slate-500 file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-violet-600 file:text-white"
                 />
                 {newProofImage && (
@@ -910,9 +1046,10 @@ export const Account: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
+                  disabled={isReuploading}
+                  className="px-5 py-2 rounded-full font-bold bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white shadow-sm"
                 >
-                  Submit Updated Proof
+                  {isReuploading ? 'Uploading...' : 'Submit Updated Proof'}
                 </button>
               </div>
             </form>

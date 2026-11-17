@@ -1,4 +1,34 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+  onAuthStateChanged,
+  User as FirebaseUser,
+  sendEmailVerification,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  getDoc,
+  enableNetwork,
+  query,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  googleProvider,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  OperationType,
+  handleFirestoreError,
+} from '../lib/firebase';
 import {
   User,
   AdminProfile,
@@ -7,17 +37,17 @@ import {
   Instructor,
   Order,
   OrderItem,
-  OrderStatus,
   Enrollment,
   Coupon,
   BankAccountSetting,
   SiteSettings,
   AuditLog,
   Review,
-  ContactMessage,
   CartItem,
   Module,
   Lesson,
+  NewsUpdate,
+  CustomLink,
 } from '../types';
 import {
   PRIMARY_ADMIN_CREDENTIAL,
@@ -25,17 +55,38 @@ import {
   INITIAL_INSTRUCTORS,
   INITIAL_CATEGORIES,
   INITIAL_COURSES,
-  INITIAL_BANK_SETTINGS,
   INITIAL_SITE_SETTINGS,
   INITIAL_COUPONS,
-  DEFAULT_STUDENT_USER,
-  INITIAL_ENROLLMENTS,
-  INITIAL_ORDERS,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_REVIEWS,
-  INITIAL_MESSAGES,
-  INITIAL_STUDENTS_LIST,
+  INITIAL_NEWS_UPDATES,
 } from '../lib/mockData';
+import {
+  isAuthorizedAdminEmail,
+  calculateCartTotals,
+  validateCouponEligibility,
+  computeCourseProgress,
+  sanitizeCoursePayload,
+  sanitizeNewsPayload,
+  sanitizeTeamMemberPayload,
+  sanitizeUserProfilePayload,
+  isFirestoreOfflineError,
+  clampString,
+} from '../utils/platformLogic';
+
+function stripUndefined<T>(obj: T): T {
+  if (Array.isArray(obj)) {
+    return obj.map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (obj !== null && typeof obj === 'object') {
+    const cleaned: Record<string, unknown> = {};
+    Object.entries(obj as Record<string, unknown>).forEach(([key, val]) => {
+      if (val !== undefined) {
+        cleaned[key] = stripUndefined(val);
+      }
+    });
+    return cleaned as T;
+  }
+  return obj;
+}
 
 interface AppContextType {
   // Theme & Currency
@@ -46,31 +97,53 @@ interface AppContextType {
   formatPrice: (pkrAmount: number) => string;
 
   // Auth & Roles
+  authReady: boolean;
   currentUser: User | null;
   currentRole: 'visitor' | 'student' | 'admin';
-  loginAsStudent: () => void;
-  loginWithStudentCredentials: (email: string, pass: string, name?: string) => boolean;
-  loginWithGoogle: () => Promise<void>;
-  loginAdminWithCredentials: (email: string, pass: string) => { success: boolean; message: string };
-  logout: () => void;
-  updateUserProfile: (updates: Partial<User>) => void;
+  loginWithStudentCredentials: (
+    email: string,
+    pass: string,
+    name?: string,
+    isSignup?: boolean
+  ) => Promise<{ success: boolean; message: string }>;
+  loginWithGoogle: () => Promise<{ success: boolean; message: string; isAdmin?: boolean }>;
+  loginAdminWithCredentials: (
+    email: string,
+    pass: string
+  ) => Promise<{ success: boolean; message: string }>;
+  logout: () => Promise<void>;
+  updateUserProfile: (updates: Partial<User>) => Promise<void>;
   primaryAdminCredential: typeof PRIMARY_ADMIN_CREDENTIAL;
   adminTeam: AdminProfile[];
+  addTeamMember: (member: Omit<AdminProfile, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateTeamMember: (id: string, updates: Partial<AdminProfile>) => Promise<void>;
+  deleteTeamMember: (id: string) => Promise<void>;
 
   // Courses & Curriculum
   courses: Course[];
   instructors: Instructor[];
   categories: Category[];
-  addCourse: (course: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'studentsCount' | 'rating' | 'ratingCount'>) => void;
-  updateCourse: (id: string, updates: Partial<Course>) => void;
-  deleteCourse: (id: string) => void;
-  toggleCourseStatus: (id: string) => void;
-  addModule: (courseId: string, title: string) => void;
-  updateModule: (courseId: string, moduleId: string, title: string) => void;
-  deleteModule: (courseId: string, moduleId: string) => void;
-  addLesson: (courseId: string, moduleId: string, lesson: Omit<Lesson, 'id' | 'order'>) => void;
-  updateLesson: (courseId: string, moduleId: string, lessonId: string, updates: Partial<Lesson>) => void;
-  deleteLesson: (courseId: string, moduleId: string, lessonId: string) => void;
+  addCourse: (
+    course: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'studentsCount' | 'rating' | 'ratingCount'>
+  ) => Promise<void>;
+  updateCourse: (id: string, updates: Partial<Course>) => Promise<void>;
+  deleteCourse: (id: string) => Promise<void>;
+  toggleCourseStatus: (id: string) => Promise<void>;
+  addModule: (courseId: string, title: string) => Promise<void>;
+  updateModule: (courseId: string, moduleId: string, title: string) => Promise<void>;
+  deleteModule: (courseId: string, moduleId: string) => Promise<void>;
+  addLesson: (
+    courseId: string,
+    moduleId: string,
+    lesson: Omit<Lesson, 'id' | 'order'>
+  ) => Promise<void>;
+  updateLesson: (
+    courseId: string,
+    moduleId: string,
+    lessonId: string,
+    updates: Partial<Lesson>
+  ) => Promise<void>;
+  deleteLesson: (courseId: string, moduleId: string, lessonId: string) => Promise<void>;
 
   // Cart & Checkout
   cart: CartItem[];
@@ -86,53 +159,67 @@ interface AppContextType {
 
   // Orders
   orders: Order[];
-  createOrder: (paymentMethod: string) => Order | null;
-  submitPaymentProof: (orderId: string, proofUrl: string, transactionId: string) => void;
-  adminApproveOrder: (orderId: string) => void;
-  adminRejectOrder: (orderId: string, reason: string) => void;
-  adminRefundOrder: (orderId: string) => void;
+  createOrder: (
+    paymentMethod: string,
+    contactOverride?: { name?: string; email?: string; phone?: string }
+  ) => Promise<Order | null>;
+  submitPaymentProof: (
+    orderId: string,
+    proofUrl: string,
+    transactionId: string
+  ) => Promise<void>;
+  adminApproveOrder: (orderId: string) => Promise<void>;
+  adminRejectOrder: (orderId: string, reason: string) => Promise<void>;
+  adminRefundOrder: (orderId: string) => Promise<void>;
 
   // Enrollments & Learning
   enrollments: Enrollment[];
   isEnrolled: (courseId: string) => boolean;
   getEnrollment: (courseId: string) => Enrollment | undefined;
-  markLessonComplete: (courseId: string, lessonId: string) => void;
+  markLessonComplete: (courseId: string, lessonId: string) => Promise<void>;
 
   // Wishlist
   wishlist: string[];
   toggleWishlist: (courseId: string) => void;
 
-  // Bank & Site Settings
+  // Bank, Footer, Custom Links & Site Settings
   siteSettings: SiteSettings;
-  updateSiteSettings: (settings: Partial<SiteSettings>) => void;
-  updateBankAccount: (account: BankAccountSetting) => void;
-  addBankAccount: (account: Omit<BankAccountSetting, 'id'>) => void;
-  deleteBankAccount: (id: string) => void;
+  updateSiteSettings: (settings: Partial<SiteSettings>) => Promise<void>;
+  updateBankAccount: (account: BankAccountSetting) => Promise<void>;
+  addBankAccount: (account: Omit<BankAccountSetting, 'id'>) => Promise<void>;
+  deleteBankAccount: (id: string) => Promise<void>;
+  addCustomLink: (link: Omit<CustomLink, 'id'>) => Promise<void>;
+  updateCustomLink: (link: CustomLink) => Promise<void>;
+  deleteCustomLink: (id: string) => Promise<void>;
+
+  // Latest News Updates (Top of Customer Panel)
+  newsUpdates: NewsUpdate[];
+  addNewsUpdate: (news: Omit<NewsUpdate, 'id' | 'createdAt' | 'createdBy'>) => Promise<void>;
+  updateNewsUpdate: (id: string, updates: Partial<NewsUpdate>) => Promise<void>;
+  toggleNewsActive: (id: string) => Promise<void>;
+  deleteNewsUpdate: (id: string) => Promise<void>;
 
   // Audit Logs
   auditLogs: AuditLog[];
-  logAdminAction: (action: string, target: string, details?: string) => void;
+  logAdminAction: (action: string, target: string, details?: string) => Promise<void>;
 
   // Coupons
   coupons: Coupon[];
-  addCoupon: (coupon: Omit<Coupon, 'id' | 'usedCount'>) => void;
-  toggleCouponActive: (id: string) => void;
-  deleteCoupon: (id: string) => void;
+  addCoupon: (coupon: Omit<Coupon, 'id' | 'usedCount'>) => Promise<void>;
+  toggleCouponActive: (id: string) => Promise<void>;
+  deleteCoupon: (id: string) => Promise<void>;
 
   // Reviews
   reviews: Review[];
-  addReview: (courseId: string, rating: number, comment: string) => void;
-  toggleApproveReview: (id: string) => void;
-  deleteReview: (id: string) => void;
+  addReview: (courseId: string, rating: number, comment: string) => Promise<void>;
+  toggleApproveReview: (id: string) => Promise<void>;
+  deleteReview: (id: string) => Promise<void>;
 
-  // Contact Messages
-  messages: ContactMessage[];
-  sendMessage: (name: string, email: string, subject: string, message: string) => void;
-  updateMessageStatus: (id: string, status: 'new' | 'replied' | 'archived') => void;
-
-  // Customers
+  // Customers & Manual Access Control
   studentsList: User[];
-  toggleBlockStudent: (uid: string) => void;
+  toggleBlockStudent: (uid: string) => Promise<void>;
+  adminGrantCourseAccess: (userId: string, courseId: string) => Promise<void>;
+  adminRevokeEnrollment: (enrollmentId: string) => Promise<void>;
 
   // Notification Toast Helper
   toast: { message: string; type: 'success' | 'error' | 'info' } | null;
@@ -156,7 +243,7 @@ function setStored<T>(key: string, value: T): void {
   try {
     localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
   } catch (err) {
-    console.error('Failed to store state:', err);
+    console.error('Failed to store local preference:', err);
   }
 }
 
@@ -215,337 +302,731 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Toast
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
-  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
     setTimeout(() => {
       setToast((curr) => (curr?.message === message ? null : curr));
-    }, 4000);
-  };
+    }, 4500);
+  }, []);
 
-  // Auth & Roles
-  const [currentUser, setCurrentUser] = useState<User | null>(() => getStored('current_user', DEFAULT_STUDENT_USER));
+  // Firebase Auth & Current User State (ZERO demo auto-login!)
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+
+  const isAdminVerified = Boolean(
+    firebaseUser &&
+      firebaseUser.emailVerified &&
+      isAuthorizedAdminEmail(firebaseUser.email)
+  );
 
   const currentRole: 'visitor' | 'student' | 'admin' = currentUser
-    ? currentUser.role === 'admin'
+    ? currentUser.role === 'admin' && isAdminVerified
       ? 'admin'
       : 'student'
     : 'visitor';
 
-  const loginAsStudent = () => {
-    setCurrentUser(DEFAULT_STUDENT_USER);
-    setStored('current_user', DEFAULT_STUDENT_USER);
-    showToast(`Logged in as student (${DEFAULT_STUDENT_USER.name})`, 'success');
-  };
-
-  const loginWithStudentCredentials = (email: string, pass: string, name?: string) => {
-    const studentUser: User = {
-      uid: `usr_${Date.now()}`,
-      name: name || email.split('@')[0],
-      email: email.trim().toLowerCase(),
-      phone: '+92 300 0000000',
-      photoURL: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
-      role: 'student',
-      city: 'Islamabad',
-      country: 'Pakistan',
-      createdAt: new Date().toISOString(),
-      lastLogin: new Date().toISOString(),
-      bio: 'Enthusiastic SkillSwap student.',
-    };
-    setCurrentUser(studentUser);
-    setStored('current_user', studentUser);
-    showToast(`Welcome to SkillSwap, ${studentUser.name}!`, 'success');
-    return true;
-  };
-
-  const loginWithGoogle = async () => {
-    try {
-      // Mock / fallback google auth if offline or unconfigured
-      const googleUser: User = {
-        uid: `usr_google_${Date.now()}`,
-        name: 'Google Verified Student',
-        email: 'student.google@skillswap.edu',
-        phone: '+92 321 0000000',
-        photoURL: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-        role: 'student',
-        city: 'Lahore',
-        country: 'Pakistan',
-        createdAt: new Date().toISOString(),
-        lastLogin: new Date().toISOString(),
-      };
-      setCurrentUser(googleUser);
-      setStored('current_user', googleUser);
-      showToast('Signed in successfully with Google!', 'success');
-    } catch (err) {
-      showToast('Google sign in error', 'error');
-    }
-  };
-
-  // Specific single admin credential enforcement per user request:
-  // email: adminakillawap@gmail.com (also supporting fallback adminakillswap@gmail.com)
-  // password: Asminakillswap499
-  const loginAdminWithCredentials = (email: string, pass: string): { success: boolean; message: string } => {
-    const cleanEmail = email.trim().toLowerCase();
-    const isEmailValid =
-      cleanEmail === PRIMARY_ADMIN_CREDENTIAL.email.toLowerCase() ||
-      cleanEmail === PRIMARY_ADMIN_CREDENTIAL.fallbackEmail.toLowerCase();
-    const isPassValid = pass.trim() === PRIMARY_ADMIN_CREDENTIAL.password;
-
-    if (!isEmailValid) {
-      return {
-        success: false,
-        message: 'Invalid Admin Email. Access is strictly restricted to authorized admin account.',
-      };
-    }
-
-    if (!isPassValid) {
-      return {
-        success: false,
-        message: 'Incorrect Admin Password. Access denied.',
-      };
-    }
-
-    const adminUser: User = {
-      uid: 'admin_master_1',
-      name: PRIMARY_ADMIN_CREDENTIAL.name,
-      email: PRIMARY_ADMIN_CREDENTIAL.email,
-      phone: '+92 300 8472910',
-      photoURL: PRIMARY_ADMIN_CREDENTIAL.avatar,
-      role: 'admin',
-      adminId: 'admin_master',
-      city: 'Lahore',
-      country: 'Pakistan',
-      createdAt: '2026-01-01T00:00:00Z',
-      lastLogin: new Date().toISOString(),
-      bio: 'SkillSwap Master Administrator',
-    };
-
-    setCurrentUser(adminUser);
-    setStored('current_user', adminUser);
-    showToast(`Authenticated as SkillSwap Administrator (${PRIMARY_ADMIN_CREDENTIAL.email})`, 'success');
-    return { success: true, message: 'Authentication successful' };
-  };
-
-  const logout = () => {
-    setCurrentUser(null);
-    setStored('current_user', null);
-    showToast('Signed Out of SkillSwap', 'info');
-  };
-
-  const updateUserProfile = (updates: Partial<User>) => {
-    if (!currentUser) return;
-    const updated = { ...currentUser, ...updates };
-    setCurrentUser(updated);
-    setStored('current_user', updated);
-    showToast('Profile updated successfully!', 'success');
-  };
-
-  // Data Collections
-  const [courses, setCourses] = useState<Course[]>(() => getStored('courses', INITIAL_COURSES));
+  // Data Collections (Backed by Real-Time Cloud Firestore)
+  const [courses, setCourses] = useState<Course[]>(INITIAL_COURSES);
   const [instructors] = useState<Instructor[]>(INITIAL_INSTRUCTORS);
-  const [categories, setCategories] = useState<Category[]>(() => getStored('categories', INITIAL_CATEGORIES));
-  const [orders, setOrders] = useState<Order[]>(() => getStored('orders', INITIAL_ORDERS));
-  const [enrollments, setEnrollments] = useState<Enrollment[]>(() => getStored('enrollments', INITIAL_ENROLLMENTS));
-  const [coupons, setCoupons] = useState<Coupon[]>(() => getStored('coupons', INITIAL_COUPONS));
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => getStored('site_settings', INITIAL_SITE_SETTINGS));
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => getStored('audit_logs', INITIAL_AUDIT_LOGS));
-  const [reviews, setReviews] = useState<Review[]>(() => getStored('reviews', INITIAL_REVIEWS));
-  const [messages, setMessages] = useState<ContactMessage[]>(() => getStored('messages', INITIAL_MESSAGES));
-  const [studentsList, setStudentsList] = useState<User[]>(() => getStored('students_list', INITIAL_STUDENTS_LIST));
-  const [wishlist, setWishlist] = useState<string[]>(() => getStored('wishlist', ['course_ai_gemini']));
+  const [categories] = useState<Category[]>(INITIAL_CATEGORIES);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>(INITIAL_COUPONS);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(INITIAL_SITE_SETTINGS);
+  const [newsUpdates, setNewsUpdates] = useState<NewsUpdate[]>(INITIAL_NEWS_UPDATES);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [studentsList, setStudentsList] = useState<User[]>([]);
+  const [teamMembers, setTeamMembers] = useState<AdminProfile[]>(ADMIN_TEAM);
+
+  // Local Cart & Wishlist (client shopping state)
+  const [wishlist, setWishlist] = useState<string[]>(() => getStored('wishlist', []));
   const [cart, setCart] = useState<CartItem[]>(() => getStored('cart', []));
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
 
-  // Sync to LocalStorage
-  useEffect(() => setStored('courses', courses), [courses]);
-  useEffect(() => setStored('categories', categories), [categories]);
-  useEffect(() => setStored('orders', orders), [orders]);
-  useEffect(() => setStored('enrollments', enrollments), [enrollments]);
-  useEffect(() => setStored('coupons', coupons), [coupons]);
-  useEffect(() => setStored('site_settings', siteSettings), [siteSettings]);
-  useEffect(() => setStored('audit_logs', auditLogs), [auditLogs]);
-  useEffect(() => setStored('reviews', reviews), [reviews]);
-  useEffect(() => setStored('messages', messages), [messages]);
-  useEffect(() => setStored('students_list', studentsList), [studentsList]);
   useEffect(() => setStored('wishlist', wishlist), [wishlist]);
   useEffect(() => setStored('cart', cart), [cart]);
 
-  // Audit Log helper
-  const logAdminAction = (action: string, target: string, details?: string) => {
-    const adminName = currentUser?.name || PRIMARY_ADMIN_CREDENTIAL.name;
-    const adminEmail = currentUser?.email || PRIMARY_ADMIN_CREDENTIAL.email;
-    const newLog: AuditLog = {
-      id: `audit_${Date.now()}`,
-      adminName,
-      adminEmail,
-      action,
-      target,
-      details,
-      createdAt: new Date().toISOString(),
+  // Seed initial Firestore catalog/settings ONLY once when database is brand new and admin signs in
+  const seedDatabaseIfEmpty = useCallback(async () => {
+    const firestore = db;
+    if (!firestore || !auth?.currentUser) return;
+    if (!isAuthorizedAdminEmail(auth.currentUser.email) || !auth.currentUser.emailVerified) return;
+
+    try {
+      const settingsRef = doc(firestore, 'siteSettings', 'main');
+      const settingsSnap = await getDoc(settingsRef);
+      if (settingsSnap.exists()) {
+        if (ADMIN_TEAM.length > 0) {
+          const teamSeedCheck = await getDoc(doc(firestore, 'team', ADMIN_TEAM[0].id));
+          if (!teamSeedCheck.exists()) {
+            const teamBatch = writeBatch(firestore);
+            ADMIN_TEAM.forEach((member) => {
+              teamBatch.set(doc(firestore, 'team', member.id), stripUndefined(sanitizeTeamMemberPayload(member)));
+            });
+            await teamBatch.commit();
+          }
+        }
+        return;
+      }
+
+      const batch = writeBatch(firestore);
+      batch.set(settingsRef, stripUndefined(INITIAL_SITE_SETTINGS));
+      INITIAL_COURSES.forEach((course) => {
+        batch.set(doc(firestore, 'courses', course.id), stripUndefined(sanitizeCoursePayload(course)));
+      });
+      INITIAL_NEWS_UPDATES.forEach((news) => {
+        batch.set(doc(firestore, 'news', news.id), stripUndefined(sanitizeNewsPayload(news)));
+      });
+      INITIAL_COUPONS.forEach((coupon) => {
+        batch.set(doc(firestore, 'coupons', coupon.id), stripUndefined(coupon));
+      });
+      ADMIN_TEAM.forEach((member) => {
+        batch.set(doc(firestore, 'team', member.id), stripUndefined(sanitizeTeamMemberPayload(member)));
+      });
+      await batch.commit();
+    } catch (err) {
+      console.warn('Initial Firestore seed check skipped or handled:', err);
+    }
+  }, []);
+
+  const buildFallbackUserProfile = useCallback((fbUser: FirebaseUser): User => {
+    const email = (fbUser.email || '').trim().toLowerCase();
+    const isAdminAccount = fbUser.emailVerified && isAuthorizedAdminEmail(email);
+    const nowIso = new Date().toISOString();
+    const defaultAvatar =
+      fbUser.photoURL ||
+      (isAdminAccount
+        ? PRIMARY_ADMIN_CREDENTIAL.avatar
+        : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80');
+
+    return sanitizeUserProfilePayload({
+      uid: fbUser.uid,
+      name:
+        fbUser.displayName ||
+        (isAdminAccount ? PRIMARY_ADMIN_CREDENTIAL.name : email.split('@')[0]) ||
+        'SkillSwap Learner',
+      email,
+      phone: fbUser.phoneNumber || '',
+      photoURL: defaultAvatar,
+      role: isAdminAccount ? 'admin' : 'student',
+      city: '',
+      country: 'Pakistan',
+      blocked: false,
+      createdAt: nowIso,
+      lastLogin: nowIso,
+      bio: isAdminAccount ? 'SkillSwap Master Administrator' : 'SkillSwap Learner',
+    });
+  }, []);
+
+  // Upsert Firebase user profile document on sign-in
+  const syncUserProfileOnAuth = useCallback(async (fbUser: FirebaseUser): Promise<User> => {
+    const email = (fbUser.email || '').trim().toLowerCase();
+    const isAdminAccount = fbUser.emailVerified && isAuthorizedAdminEmail(email);
+    const nowIso = new Date().toISOString();
+    const defaultAvatar =
+      fbUser.photoURL ||
+      (isAdminAccount
+        ? PRIMARY_ADMIN_CREDENTIAL.avatar
+        : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80');
+
+    if (!db) {
+      return buildFallbackUserProfile(fbUser);
+    }
+
+    const userRef = doc(db, 'users', fbUser.uid);
+    let existingSnap;
+    try {
+      existingSnap = await getDoc(userRef);
+    } catch (getErr) {
+      if (isFirestoreOfflineError(getErr)) {
+        try {
+          await enableNetwork(db);
+          existingSnap = await getDoc(userRef);
+        } catch (retryErr) {
+          handleFirestoreError(retryErr, OperationType.GET, `users/${fbUser.uid}`);
+        }
+      } else {
+        handleFirestoreError(getErr, OperationType.GET, `users/${fbUser.uid}`);
+      }
+    }
+
+    try {
+      if (existingSnap && existingSnap.exists()) {
+        const existingData = existingSnap.data() as User;
+        const resolvedRole = isAdminAccount ? 'admin' : 'student';
+        const merged: User = sanitizeUserProfilePayload({
+          ...existingData,
+          uid: fbUser.uid,
+          email: email || existingData.email,
+          name: existingData.name || fbUser.displayName || email.split('@')[0] || 'SkillSwap Learner',
+          photoURL: existingData.photoURL || defaultAvatar,
+          role: resolvedRole,
+          createdAt: existingData.createdAt || nowIso,
+          lastLogin: nowIso,
+        });
+        await setDoc(userRef, stripUndefined(merged), { merge: true });
+        return merged;
+      } else {
+        const freshUser = buildFallbackUserProfile(fbUser);
+        await setDoc(userRef, stripUndefined(freshUser));
+        return freshUser;
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${fbUser.uid}`);
+    }
+  }, [buildFallbackUserProfile]);
+
+  // Auth State Listener
+  useEffect(() => {
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
+
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      setFirebaseUser(fbUser);
+      if (fbUser) {
+        try {
+          const profile = await syncUserProfileOnAuth(fbUser);
+          setCurrentUser(profile);
+          if (fbUser.emailVerified && isAuthorizedAdminEmail(fbUser.email)) {
+            void seedDatabaseIfEmpty();
+          }
+        } catch (err) {
+          console.error('Failed to sync user profile:', err);
+          if (isFirestoreOfflineError(err)) {
+            setCurrentUser(buildFallbackUserProfile(fbUser));
+          }
+        }
+      } else {
+        setCurrentUser(null);
+        setOrders([]);
+        setEnrollments([]);
+        setStudentsList([]);
+        setAuditLogs([]);
+      }
+      setAuthReady(true);
+    });
+
+    return () => unsub();
+  }, [syncUserProfileOnAuth, seedDatabaseIfEmpty, buildFallbackUserProfile]);
+
+  // Real-time Public Catalog, SiteSettings, News & Approved Reviews Listeners
+  useEffect(() => {
+    if (!db) return;
+
+    // 1. Site Settings (main document)
+    const settingsUnsub = onSnapshot(
+      doc(db, 'siteSettings', 'main'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as SiteSettings;
+          setSiteSettings({
+            ...INITIAL_SITE_SETTINGS,
+            ...data,
+            bankAccounts: data.bankAccounts || INITIAL_SITE_SETTINGS.bankAccounts,
+            customLinks: data.customLinks || INITIAL_SITE_SETTINGS.customLinks,
+          });
+        }
+      },
+      (error) => {
+        console.warn('SiteSettings listener fallback:', error.message);
+      }
+    );
+
+    // 2. Courses (all if verified admin, published-only if visitor/student)
+    const coursesQuery = isAdminVerified
+      ? collection(db, 'courses')
+      : query(collection(db, 'courses'), where('status', '==', 'published'));
+
+    const coursesUnsub = onSnapshot(
+      coursesQuery,
+      (snap) => {
+        if (!snap.empty) {
+          const loaded = snap.docs.map((d) => ({ ...(d.data() as Course), id: d.id }));
+          loaded.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+          setCourses(loaded);
+        }
+      },
+      (error) => {
+        console.warn('Courses listener notice:', error.message);
+      }
+    );
+
+    // 3. Latest News Updates (all if verified admin, active-only if visitor/student)
+    const newsQuery = isAdminVerified
+      ? collection(db, 'news')
+      : query(collection(db, 'news'), where('active', '==', true));
+
+    const newsUnsub = onSnapshot(
+      newsQuery,
+      (snap) => {
+        const loaded = snap.docs.map((d) => ({ ...(d.data() as NewsUpdate), id: d.id }));
+        loaded.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        setNewsUpdates(loaded.length > 0 ? loaded : isAdminVerified ? [] : INITIAL_NEWS_UPDATES);
+      },
+      (error) => {
+        console.warn('News listener notice:', error.message);
+      }
+    );
+
+    // 4. Reviews
+    const reviewsQuery = isAdminVerified
+      ? collection(db, 'reviews')
+      : query(collection(db, 'reviews'), where('approved', '==', true));
+
+    const reviewsUnsub = onSnapshot(
+      reviewsQuery,
+      (snap) => {
+        const loaded = snap.docs.map((d) => ({ ...(d.data() as Review), id: d.id }));
+        loaded.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        setReviews(loaded);
+      },
+      (error) => {
+        console.warn('Reviews listener notice:', error.message);
+      }
+    );
+
+    // 5. Core Team Behind SkillSwap
+    const teamQuery = isAdminVerified
+      ? collection(db, 'team')
+      : query(collection(db, 'team'), where('active', '==', true));
+
+    const teamUnsub = onSnapshot(
+      teamQuery,
+      (snap) => {
+        const loaded = snap.docs.map((d) => ({ ...(d.data() as AdminProfile), id: d.id }));
+        loaded.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+        setTeamMembers(loaded.length > 0 ? loaded : isAdminVerified ? [] : ADMIN_TEAM);
+      },
+      (error) => {
+        console.warn('Team listener notice:', error.message);
+      }
+    );
+
+    return () => {
+      settingsUnsub();
+      coursesUnsub();
+      newsUnsub();
+      reviewsUnsub();
+      teamUnsub();
     };
-    setAuditLogs((prev) => [newLog, ...prev]);
+  }, [isAdminVerified]);
+
+  // Authenticated User & Admin Real-time Listeners
+  useEffect(() => {
+    if (!db || !authReady || !firebaseUser) return;
+
+    const uid = firebaseUser.uid;
+
+    // 1. Own User Profile real-time sync
+    const profileUnsub = onSnapshot(
+      doc(db, 'users', uid),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as User;
+          setCurrentUser({
+            ...data,
+            role: isAdminVerified ? 'admin' : 'student',
+          });
+        }
+      },
+      (error) => handleFirestoreError(error, OperationType.GET, `users/${uid}`)
+    );
+
+    // 2. Coupons
+    const couponsQuery = isAdminVerified
+      ? collection(db, 'coupons')
+      : query(collection(db, 'coupons'), where('active', '==', true));
+    const couponsUnsub = onSnapshot(
+      couponsQuery,
+      (snap) => {
+        if (!snap.empty || isAdminVerified) {
+          setCoupons(snap.docs.map((d) => ({ ...(d.data() as Coupon), id: d.id })));
+        }
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'coupons')
+    );
+
+    // 3. Orders
+    const ordersQuery = isAdminVerified
+      ? collection(db, 'orders')
+      : query(collection(db, 'orders'), where('userId', '==', uid));
+    const ordersUnsub = onSnapshot(
+      ordersQuery,
+      (snap) => {
+        const loaded = snap.docs.map((d) => ({ ...(d.data() as Order), id: d.id }));
+        loaded.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        setOrders(loaded);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'orders')
+    );
+
+    // 4. Enrollments
+    const enrollmentsQuery = isAdminVerified
+      ? collection(db, 'enrollments')
+      : query(collection(db, 'enrollments'), where('userId', '==', uid));
+    const enrollmentsUnsub = onSnapshot(
+      enrollmentsQuery,
+      (snap) => {
+        setEnrollments(snap.docs.map((d) => ({ ...(d.data() as Enrollment), id: d.id })));
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'enrollments')
+    );
+
+    // 5. Admin-only Collections (Students List + Audit Logs)
+    let usersUnsub = () => {};
+    let auditUnsub = () => {};
+
+    if (isAdminVerified) {
+      usersUnsub = onSnapshot(
+        collection(db, 'users'),
+        (snap) => {
+          const list = snap.docs.map((d) => ({ ...(d.data() as User), id: d.id } as User));
+          setStudentsList(list.filter((u) => u.role !== 'admin'));
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'users')
+      );
+
+      auditUnsub = onSnapshot(
+        collection(db, 'auditLogs'),
+        (snap) => {
+          const loaded = snap.docs.map((d) => ({ ...(d.data() as AuditLog), id: d.id }));
+          loaded.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+          setAuditLogs(loaded);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'auditLogs')
+      );
+    }
+
+    return () => {
+      profileUnsub();
+      couponsUnsub();
+      ordersUnsub();
+      enrollmentsUnsub();
+      usersUnsub();
+      auditUnsub();
+    };
+  }, [authReady, firebaseUser, isAdminVerified]);
+
+  // Auth Actions
+  const formatFirebaseAuthError = (err: unknown): string => {
+    const code = (err as { code?: string })?.code || '';
+    if (code === 'auth/operation-not-allowed') {
+      return 'Email/Password sign-in is not enabled in Firebase Console. Please use "Continue with Google" or enable Email/Password under Authentication → Sign-in method.';
+    }
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      return 'Invalid email or password. Please verify your credentials or continue with Google.';
+    }
+    if (code === 'auth/email-already-in-use') {
+      return 'An account with this email already exists. Please switch to Sign In.';
+    }
+    if (code === 'auth/weak-password') {
+      return 'Password must be at least 6 characters long.';
+    }
+    if (code === 'auth/popup-closed-by-user') {
+      return 'Google sign-in popup was closed before completing.';
+    }
+    return err instanceof Error ? err.message : 'Authentication failed.';
   };
 
-  // Course actions
-  const addCourse = (data: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'studentsCount' | 'rating' | 'ratingCount'>) => {
-    const newCourse: Course = {
+  const loginWithStudentCredentials = async (
+    email: string,
+    pass: string,
+    name?: string,
+    isSignup?: boolean
+  ): Promise<{ success: boolean; message: string }> => {
+    if (!auth) {
+      return { success: false, message: 'Firebase Authentication is not configured.' };
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      if (isSignup) {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, pass);
+        if (name?.trim()) {
+          await updateProfile(cred.user, { displayName: name.trim() });
+        }
+        await syncUserProfileOnAuth(cred.user);
+        showToast(`Account created! Welcome to SkillSwap, ${name || cleanEmail}`, 'success');
+        return { success: true, message: 'Account created successfully.' };
+      } else {
+        const cred = await signInWithEmailAndPassword(auth, cleanEmail, pass);
+        await syncUserProfileOnAuth(cred.user);
+        showToast(`Signed in as ${cred.user.displayName || cleanEmail}`, 'success');
+        return { success: true, message: 'Signed in successfully.' };
+      }
+    } catch (err) {
+      const msg = formatFirebaseAuthError(err);
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  };
+
+  const loginWithGoogle = async (): Promise<{
+    success: boolean;
+    message: string;
+    isAdmin?: boolean;
+  }> => {
+    if (!auth) {
+      showToast('Firebase Auth is not initialized.', 'error');
+      return { success: false, message: 'Firebase Auth is not initialized.' };
+    }
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      const profile = await syncUserProfileOnAuth(cred.user);
+      const adminOk = cred.user.emailVerified && isAuthorizedAdminEmail(cred.user.email);
+      showToast(
+        adminOk
+          ? `Authenticated as SkillSwap Administrator (${cred.user.email})`
+          : `Welcome to SkillSwap, ${profile.name}!`,
+        'success'
+      );
+      return { success: true, message: 'Google authentication successful.', isAdmin: adminOk };
+    } catch (err) {
+      const msg = formatFirebaseAuthError(err);
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  };
+
+  const loginAdminWithCredentials = async (
+    email: string,
+    pass: string
+  ): Promise<{ success: boolean; message: string }> => {
+    if (!auth) {
+      return { success: false, message: 'Firebase Authentication is not configured.' };
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isAuthorizedAdminEmail(cleanEmail)) {
+      return {
+        success: false,
+        message: 'Access denied. Only authorized administrator accounts may open the Admin Control Center.',
+      };
+    }
+
+    try {
+      const cred = await signInWithEmailAndPassword(auth, cleanEmail, pass);
+      if (!cred.user.emailVerified) {
+        try {
+          await sendEmailVerification(cred.user);
+        } catch {
+          // ignore rate-limit
+        }
+        await signOut(auth);
+        return {
+          success: false,
+          message:
+            'Your admin email is not yet verified in Firebase Auth. Please verify the link sent to your inbox, or click "Continue with Google".',
+        };
+      }
+      await syncUserProfileOnAuth(cred.user);
+      showToast(`Authenticated as SkillSwap Administrator (${cleanEmail})`, 'success');
+      return { success: true, message: 'Authentication successful.' };
+    } catch (err) {
+      const msg = formatFirebaseAuthError(err);
+      return { success: false, message: msg };
+    }
+  };
+
+  const logout = async () => {
+    if (auth) {
+      await signOut(auth);
+    }
+    setCurrentUser(null);
+    showToast('Signed Out of SkillSwap', 'info');
+  };
+
+  const updateUserProfile = async (updates: Partial<User>) => {
+    if (!currentUser || !db) return;
+    const allowed: Partial<User> = {
+      ...(updates.name !== undefined ? { name: clampString(updates.name, 100) } : {}),
+      ...(updates.phone !== undefined ? { phone: clampString(updates.phone, 30) } : {}),
+      ...(updates.photoURL !== undefined ? { photoURL: clampString(updates.photoURL, 500) } : {}),
+      ...(updates.city !== undefined ? { city: clampString(updates.city, 100) } : {}),
+      ...(updates.country !== undefined ? { country: clampString(updates.country, 100) } : {}),
+      ...(updates.bio !== undefined ? { bio: clampString(updates.bio, 500) } : {}),
+      lastLogin: new Date().toISOString(),
+    };
+    try {
+      await updateDoc(doc(db, 'users', currentUser.uid), stripUndefined(allowed));
+      showToast('Profile updated successfully!', 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `users/${currentUser.uid}`);
+    }
+  };
+
+  // Audit Log helper
+  const logAdminAction = async (action: string, target: string, details?: string) => {
+    if (!db || !isAdminVerified) return;
+    const id = `audit_${Date.now()}`;
+    const newLog: AuditLog = {
+      id,
+      adminName: clampString(currentUser?.name || PRIMARY_ADMIN_CREDENTIAL.name, 100),
+      adminEmail: clampString(currentUser?.email || PRIMARY_ADMIN_CREDENTIAL.email, 150),
+      action: clampString(action, 120),
+      target: clampString(target, 200),
+      ...(details ? { details: clampString(details, 500) } : {}),
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      await setDoc(doc(db, 'auditLogs', id), stripUndefined(newLog));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `auditLogs/${id}`);
+    }
+  };
+
+  // Course CRUD
+  const addCourse = async (
+    data: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'studentsCount' | 'rating' | 'ratingCount'>
+  ) => {
+    if (!db) return;
+    const id = `course_${Date.now()}`;
+    const newCourse = sanitizeCoursePayload({
       ...data,
-      id: `course_${Date.now()}`,
+      id,
       studentsCount: 0,
       rating: 5.0,
       ratingCount: 1,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    };
-    setCourses((prev) => [newCourse, ...prev]);
-    logAdminAction('Course Created', newCourse.title, `Price: Rs. ${newCourse.price}`);
-    showToast(`Masterclass "${newCourse.title}" created successfully!`, 'success');
+    });
+    try {
+      await setDoc(doc(db, 'courses', id), stripUndefined(newCourse));
+      await logAdminAction('Course Created', newCourse.title, `Price: Rs. ${newCourse.price}`);
+      showToast(`Masterclass "${newCourse.title}" saved to database!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `courses/${id}`);
+    }
   };
 
-  const updateCourse = (id: string, updates: Partial<Course>) => {
-    setCourses((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, ...updates, updatedAt: new Date().toISOString() } : c))
-    );
+  const updateCourse = async (id: string, updates: Partial<Course>) => {
+    if (!db) return;
     const existing = courses.find((c) => c.id === id);
-    if (existing) {
-      logAdminAction('Course Updated', existing.title, `Modified fields: ${Object.keys(updates).join(', ')}`);
+    if (!existing) return;
+    const merged = sanitizeCoursePayload({
+      ...existing,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    });
+    try {
+      await setDoc(doc(db, 'courses', id), stripUndefined(merged));
+      await logAdminAction('Course Updated', merged.title, `Fields: ${Object.keys(updates).join(', ')}`);
+      showToast('Course updated in real time!', 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `courses/${id}`);
     }
-    showToast('Course updated successfully!', 'success');
   };
 
-  const deleteCourse = (id: string) => {
+  const deleteCourse = async (id: string) => {
+    if (!db) return;
     const course = courses.find((c) => c.id === id);
-    setCourses((prev) => prev.filter((c) => c.id !== id));
-    if (course) {
-      logAdminAction('Course Deleted', course.title);
+    try {
+      await deleteDoc(doc(db, 'courses', id));
+      if (course) {
+        await logAdminAction('Course Deleted', course.title);
+      }
+      showToast('Course deleted from catalog.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `courses/${id}`);
     }
-    showToast('Course removed.', 'info');
   };
 
-  const toggleCourseStatus = (id: string) => {
-    setCourses((prev) =>
-      prev.map((c) => {
-        if (c.id === id) {
-          const newStatus = c.status === 'published' ? 'draft' : 'published';
-          logAdminAction(`Course status changed to ${newStatus}`, c.title);
-          return { ...c, status: newStatus, updatedAt: new Date().toISOString() };
-        }
-        return c;
-      })
-    );
-    showToast('Course status toggled.', 'info');
+  const toggleCourseStatus = async (id: string) => {
+    const course = courses.find((c) => c.id === id);
+    if (!course) return;
+    const newStatus = course.status === 'published' ? 'draft' : 'published';
+    await updateCourse(id, { status: newStatus });
   };
 
   // Curriculum
-  const addModule = (courseId: string, title: string) => {
-    setCourses((prev) =>
-      prev.map((c) => {
-        if (c.id === courseId) {
-          const newModule: Module = {
-            id: `mod_${Date.now()}`,
-            title,
-            order: (c.modules?.length || 0) + 1,
-            lessons: [],
-          };
-          const updatedModules = [...(c.modules || []), newModule];
-          return { ...c, modules: updatedModules, modulesCount: updatedModules.length };
-        }
-        return c;
-      })
-    );
-    showToast('Module added to curriculum.', 'success');
+  const addModule = async (courseId: string, title: string) => {
+    const course = courses.find((c) => c.id === courseId);
+    if (!course) return;
+    const newModule: Module = {
+      id: `mod_${Date.now()}`,
+      title: clampString(title, 150),
+      order: (course.modules?.length || 0) + 1,
+      lessons: [],
+    };
+    const updatedModules = [...(course.modules || []), newModule];
+    await updateCourse(courseId, {
+      modules: updatedModules,
+      modulesCount: updatedModules.length,
+    });
   };
 
-  const updateModule = (courseId: string, moduleId: string, title: string) => {
-    setCourses((prev) =>
-      prev.map((c) => {
-        if (c.id === courseId) {
-          const updatedModules = c.modules.map((m) => (m.id === moduleId ? { ...m, title } : m));
-          return { ...c, modules: updatedModules };
-        }
-        return c;
-      })
+  const updateModule = async (courseId: string, moduleId: string, title: string) => {
+    const course = courses.find((c) => c.id === courseId);
+    if (!course) return;
+    const updatedModules = course.modules.map((m) =>
+      m.id === moduleId ? { ...m, title: clampString(title, 150) } : m
     );
+    await updateCourse(courseId, { modules: updatedModules });
   };
 
-  const deleteModule = (courseId: string, moduleId: string) => {
-    setCourses((prev) =>
-      prev.map((c) => {
-        if (c.id === courseId) {
-          const updatedModules = c.modules.filter((m) => m.id !== moduleId);
-          const totalLessons = updatedModules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
-          return { ...c, modules: updatedModules, modulesCount: updatedModules.length, lessonsCount: totalLessons };
-        }
-        return c;
-      })
-    );
-    showToast('Module deleted.', 'info');
+  const deleteModule = async (courseId: string, moduleId: string) => {
+    const course = courses.find((c) => c.id === courseId);
+    if (!course) return;
+    const updatedModules = course.modules.filter((m) => m.id !== moduleId);
+    const totalLessons = updatedModules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
+    await updateCourse(courseId, {
+      modules: updatedModules,
+      modulesCount: updatedModules.length,
+      lessonsCount: totalLessons,
+    });
   };
 
-  const addLesson = (courseId: string, moduleId: string, lessonData: Omit<Lesson, 'id' | 'order'>) => {
-    setCourses((prev) =>
-      prev.map((c) => {
-        if (c.id === courseId) {
-          const updatedModules = c.modules.map((m) => {
-            if (m.id === moduleId) {
-              const newLesson: Lesson = {
-                ...lessonData,
-                id: `les_${Date.now()}`,
-                order: (m.lessons?.length || 0) + 1,
-              };
-              return { ...m, lessons: [...m.lessons, newLesson] };
-            }
-            return m;
-          });
-          const totalLessons = updatedModules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
-          return { ...c, modules: updatedModules, lessonsCount: totalLessons };
-        }
-        return c;
-      })
-    );
-    showToast('Lesson added.', 'success');
+  const addLesson = async (
+    courseId: string,
+    moduleId: string,
+    lessonData: Omit<Lesson, 'id' | 'order'>
+  ) => {
+    const course = courses.find((c) => c.id === courseId);
+    if (!course) return;
+    const updatedModules = course.modules.map((m) => {
+      if (m.id === moduleId) {
+        const newLesson: Lesson = {
+          ...lessonData,
+          id: `les_${Date.now()}`,
+          order: (m.lessons?.length || 0) + 1,
+        };
+        return { ...m, lessons: [...m.lessons, newLesson] };
+      }
+      return m;
+    });
+    const totalLessons = updatedModules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
+    await updateCourse(courseId, { modules: updatedModules, lessonsCount: totalLessons });
   };
 
-  const updateLesson = (courseId: string, moduleId: string, lessonId: string, updates: Partial<Lesson>) => {
-    setCourses((prev) =>
-      prev.map((c) => {
-        if (c.id === courseId) {
-          const updatedModules = c.modules.map((m) => {
-            if (m.id === moduleId) {
-              return {
-                ...m,
-                lessons: m.lessons.map((l) => (l.id === lessonId ? { ...l, ...updates } : l)),
-              };
-            }
-            return m;
-          });
-          return { ...c, modules: updatedModules };
-        }
-        return c;
-      })
+  const updateLesson = async (
+    courseId: string,
+    moduleId: string,
+    lessonId: string,
+    updates: Partial<Lesson>
+  ) => {
+    const course = courses.find((c) => c.id === courseId);
+    if (!course) return;
+    const updatedModules = course.modules.map((m) =>
+      m.id === moduleId
+        ? { ...m, lessons: m.lessons.map((l) => (l.id === lessonId ? { ...l, ...updates } : l)) }
+        : m
     );
-    showToast('Lesson updated.', 'success');
+    await updateCourse(courseId, { modules: updatedModules });
   };
 
-  const deleteLesson = (courseId: string, moduleId: string, lessonId: string) => {
-    setCourses((prev) =>
-      prev.map((c) => {
-        if (c.id === courseId) {
-          const updatedModules = c.modules.map((m) => {
-            if (m.id === moduleId) {
-              return { ...m, lessons: m.lessons.filter((l) => l.id !== lessonId) };
-            }
-            return m;
-          });
-          const totalLessons = updatedModules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
-          return { ...c, modules: updatedModules, lessonsCount: totalLessons };
-        }
-        return c;
-      })
+  const deleteLesson = async (courseId: string, moduleId: string, lessonId: string) => {
+    const course = courses.find((c) => c.id === courseId);
+    if (!course) return;
+    const updatedModules = course.modules.map((m) =>
+      m.id === moduleId ? { ...m, lessons: m.lessons.filter((l) => l.id !== lessonId) } : m
     );
-    showToast('Lesson removed.', 'info');
+    const totalLessons = updatedModules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
+    await updateCourse(courseId, { modules: updatedModules, lessonsCount: totalLessons });
   };
 
-  // Cart operations
+  // Cart Operations
   const addToCart = (course: Course) => {
     if (cart.some((item) => item.courseId === course.id)) {
       showToast('Course is already in your cart!', 'info');
@@ -575,47 +1056,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAppliedCoupon(null);
   };
 
-  const cartSubtotal = cart.reduce((sum, item) => sum + item.price, 0);
-
-  const cartDiscount = appliedCoupon
-    ? appliedCoupon.type === 'percent'
-      ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
-      : Math.min(appliedCoupon.value, cartSubtotal)
-    : 0;
-
-  const cartTotal = Math.max(0, cartSubtotal - cartDiscount);
+  const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal } = calculateCartTotals(
+    cart,
+    appliedCoupon
+  );
 
   const applyCoupon = (code: string) => {
-    const found = coupons.find((c) => c.code.toUpperCase() === code.trim().toUpperCase() && c.active);
-    if (!found) {
-      return { success: false, message: 'Invalid or expired promo voucher.' };
+    const res = validateCouponEligibility(coupons, code);
+    if (!res.valid || !res.coupon) {
+      return { success: false, message: res.message };
     }
-    if (found.usedCount >= found.usageLimit) {
-      return { success: false, message: 'This coupon has reached maximum redemptions.' };
-    }
-    setAppliedCoupon(found);
-    return {
-      success: true,
-      message: `Voucher applied: ${found.type === 'percent' ? `${found.value}% Off` : `Rs. ${found.value} Off`}!`,
-    };
+    setAppliedCoupon(res.coupon);
+    return { success: true, message: res.message };
   };
 
   const removeCoupon = () => {
     setAppliedCoupon(null);
   };
 
-  // Orders & Payment Workflow
-  const createOrder = (paymentMethod: string): Order | null => {
-    if (!currentUser) {
-      loginAsStudent();
+  // Orders & Real-Time Bank Payment Workflow
+  const createOrder = async (
+    paymentMethod: string,
+    contactOverride?: { name?: string; email?: string; phone?: string }
+  ): Promise<Order | null> => {
+    if (!db || !auth?.currentUser || !currentUser) {
+      showToast('Please sign in to place an order.', 'error');
+      return null;
     }
-    const userToCharge = currentUser || DEFAULT_STUDENT_USER;
-
     if (cart.length === 0) {
       showToast('Your cart is empty.', 'error');
       return null;
     }
 
+    const id = `ord_${Date.now()}`;
     const orderNumber = `SWAP-${Math.floor(10000 + Math.random() * 90000)}`;
     const items: OrderItem[] = cart.map((c) => ({
       courseId: c.courseId,
@@ -625,175 +1098,196 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
 
     const newOrder: Order = {
-      id: `ord_${Date.now()}`,
+      id,
       orderNumber,
-      userId: userToCharge.uid,
-      userName: userToCharge.name,
-      userEmail: userToCharge.email,
-      userPhone: userToCharge.phone,
+      userId: auth.currentUser.uid,
+      userName: clampString(contactOverride?.name || currentUser.name, 100),
+      userEmail: clampString(contactOverride?.email || currentUser.email, 150),
+      userPhone: clampString(contactOverride?.phone || currentUser.phone || '', 30),
       items,
       subtotal: cartSubtotal,
       discount: cartDiscount,
-      couponCode: appliedCoupon?.code,
+      ...(appliedCoupon?.code ? { couponCode: clampString(appliedCoupon.code, 50) } : {}),
       total: cartTotal,
       currency: 'PKR',
       status: 'pending_payment',
-      paymentMethod,
+      paymentMethod: clampString(paymentMethod, 100),
       createdAt: new Date().toISOString(),
     };
 
-    setOrders((prev) => [newOrder, ...prev]);
-    clearCart();
-    return newOrder;
+    try {
+      await setDoc(doc(db, 'orders', id), stripUndefined(newOrder));
+      clearCart();
+      return newOrder;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
+    }
   };
 
-  const submitPaymentProof = (orderId: string, proofUrl: string, transactionId: string) => {
-    setOrders((prev) =>
-      prev.map((ord) => {
-        if (ord.id === orderId) {
-          return {
-            ...ord,
-            paymentProofUrl: proofUrl,
-            transactionId: transactionId.trim(),
-            status: 'under_review',
-            submittedAt: new Date().toISOString(),
-          };
-        }
-        return ord;
-      })
-    );
-    showToast('Payment receipt uploaded! Your order is now Under Review.', 'success');
+  const submitPaymentProof = async (orderId: string, proofUrl: string, transactionId: string) => {
+    if (!db) return;
+    try {
+      await updateDoc(doc(db, 'orders', orderId), {
+        paymentProofUrl: clampString(proofUrl, 690000),
+        transactionId: clampString(transactionId, 100),
+        status: 'under_review',
+        submittedAt: new Date().toISOString(),
+      });
+      showToast('Payment receipt uploaded! Your order is now Under Review.', 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+    }
   };
 
-  const adminApproveOrder = (orderId: string) => {
+  const adminApproveOrder = async (orderId: string) => {
+    const firestore = db;
+    if (!firestore) return;
     const order = orders.find((o) => o.id === orderId);
     if (!order) return;
 
-    const reviewerTag = `${PRIMARY_ADMIN_CREDENTIAL.email} (${PRIMARY_ADMIN_CREDENTIAL.name})`;
-
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'approved',
-              reviewedBy: reviewerTag,
-              reviewedAt: new Date().toISOString(),
-              rejectReason: undefined,
-            }
-          : o
-      )
+    const reviewerTag = clampString(
+      `${currentUser?.email || PRIMARY_ADMIN_CREDENTIAL.email} (${currentUser?.name || PRIMARY_ADMIN_CREDENTIAL.name})`,
+      150
     );
+    const nowIso = new Date().toISOString();
 
-    // Auto-create enrollments for each item in the order for this user
-    order.items.forEach((item) => {
-      const enrollmentId = `${order.userId}_${item.courseId}`;
-      setEnrollments((prev) => {
-        const exists = prev.some((e) => e.userId === order.userId && e.courseId === item.courseId);
-        if (exists) return prev;
-        const newEnrollment: Enrollment = {
-          id: enrollmentId,
-          userId: order.userId,
-          courseId: item.courseId,
-          orderId: order.orderNumber,
-          progress: 0,
-          completedLessons: [],
-          enrolledAt: new Date().toISOString(),
-          lastAccessedAt: new Date().toISOString(),
-          certificateIssued: false,
-        };
-        return [...prev, newEnrollment];
+    try {
+      const batch = writeBatch(firestore);
+      batch.update(doc(firestore, 'orders', orderId), {
+        status: 'approved',
+        reviewedBy: reviewerTag,
+        reviewedAt: nowIso,
       });
 
-      // Increment course student count
-      setCourses((prev) =>
-        prev.map((c) => (c.id === item.courseId ? { ...c, studentsCount: c.studentsCount + 1 } : c))
+      order.items.forEach((item) => {
+        const enrollmentId = `${order.userId}_${item.courseId}`;
+        const exists = enrollments.some(
+          (e) => e.userId === order.userId && e.courseId === item.courseId
+        );
+        if (!exists) {
+          const newEnrollment: Enrollment = {
+            id: enrollmentId,
+            userId: order.userId,
+            courseId: item.courseId,
+            orderId: order.orderNumber,
+            progress: 0,
+            completedLessons: [],
+            enrolledAt: nowIso,
+            lastAccessedAt: nowIso,
+            certificateIssued: false,
+          };
+          batch.set(doc(firestore, 'enrollments', enrollmentId), stripUndefined(newEnrollment));
+        }
+
+        const c = courses.find((course) => course.id === item.courseId);
+        if (c) {
+          batch.update(doc(firestore, 'courses', c.id), {
+            studentsCount: (c.studentsCount || 0) + 1,
+            updatedAt: nowIso,
+          });
+        }
+      });
+
+      await batch.commit();
+      await logAdminAction(
+        'Order Approved',
+        `Order #${order.orderNumber} (Rs. ${order.total.toLocaleString()})`,
+        `Unlocked courses for ${order.userName}`
       );
-    });
-
-    logAdminAction('Order Approved', `Order #${order.orderNumber} (Rs. ${order.total.toLocaleString()})`, `Unlocked courses for ${order.userName}`);
-    showToast(`Order #${order.orderNumber} Approved! Course access unlocked for student.`, 'success');
+      showToast(`Order #${order.orderNumber} Approved! Student access unlocked in real time.`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+    }
   };
 
-  const adminRejectOrder = (orderId: string, reason: string) => {
+  const adminRejectOrder = async (orderId: string, reason: string) => {
+    if (!db) return;
     const order = orders.find((o) => o.id === orderId);
     if (!order) return;
 
-    const reviewerTag = `${PRIMARY_ADMIN_CREDENTIAL.email} (${PRIMARY_ADMIN_CREDENTIAL.name})`;
-
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'rejected',
-              reviewedBy: reviewerTag,
-              reviewedAt: new Date().toISOString(),
-              rejectReason: reason,
-            }
-          : o
-      )
+    const reviewerTag = clampString(
+      `${currentUser?.email || PRIMARY_ADMIN_CREDENTIAL.email} (${currentUser?.name || PRIMARY_ADMIN_CREDENTIAL.name})`,
+      150
     );
 
-    logAdminAction('Order Rejected', `Order #${order.orderNumber}`, `Reason: ${reason}`);
-    showToast(`Order #${order.orderNumber} rejected with feedback.`, 'info');
+    try {
+      await updateDoc(doc(db, 'orders', orderId), {
+        status: 'rejected',
+        reviewedBy: reviewerTag,
+        reviewedAt: new Date().toISOString(),
+        rejectReason: clampString(reason, 500),
+      });
+      await logAdminAction('Order Rejected', `Order #${order.orderNumber}`, `Reason: ${reason}`);
+      showToast(`Order #${order.orderNumber} rejected with feedback.`, 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+    }
   };
 
-  const adminRefundOrder = (orderId: string) => {
+  const adminRefundOrder = async (orderId: string) => {
+    const firestore = db;
+    if (!firestore) return;
     const order = orders.find((o) => o.id === orderId);
     if (!order) return;
 
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: 'cancelled' } : o))
-    );
+    try {
+      const batch = writeBatch(firestore);
+      batch.update(doc(firestore, 'orders', orderId), { status: 'cancelled' });
+      enrollments
+        .filter((e) => e.orderId === order.orderNumber)
+        .forEach((e) => batch.delete(doc(firestore, 'enrollments', e.id)));
+      await batch.commit();
 
-    setEnrollments((prev) => prev.filter((e) => e.orderId !== order.orderNumber));
-    logAdminAction('Order Refunded / Cancelled', `Order #${order.orderNumber}`);
-    showToast(`Order #${order.orderNumber} marked as cancelled/refunded.`, 'info');
+      await logAdminAction('Order Refunded / Cancelled', `Order #${order.orderNumber}`);
+      showToast(`Order #${order.orderNumber} marked as cancelled.`, 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+    }
   };
 
-  // Learning Progress & Completion
+  // Learning Progress (Course unlocks ONLY if enrolled via Admin approval AND user is not blocked)
   const isEnrolled = (courseId: string): boolean => {
-    if (!currentUser) return false;
+    if (!currentUser || currentUser.blocked) return false;
     return enrollments.some((e) => e.userId === currentUser.uid && e.courseId === courseId);
   };
 
   const getEnrollment = (courseId: string): Enrollment | undefined => {
-    if (!currentUser) return undefined;
+    if (!currentUser || currentUser.blocked) return undefined;
     return enrollments.find((e) => e.userId === currentUser.uid && e.courseId === courseId);
   };
 
-  const markLessonComplete = (courseId: string, lessonId: string) => {
-    if (!currentUser) return;
+  const markLessonComplete = async (courseId: string, lessonId: string) => {
+    if (!db || !currentUser) return;
     const course = courses.find((c) => c.id === courseId);
-    if (!course) return;
+    const enrollment = getEnrollment(courseId);
+    if (!course || !enrollment) return;
 
     const totalLessons = course.modules?.reduce((acc, m) => acc + (m.lessons?.length || 0), 0) || 1;
-
-    setEnrollments((prev) =>
-      prev.map((e) => {
-        if (e.userId === currentUser.uid && e.courseId === courseId) {
-          const completed = e.completedLessons.includes(lessonId)
-            ? e.completedLessons
-            : [...e.completedLessons, lessonId];
-          const progress = Math.min(100, Math.round((completed.length / totalLessons) * 100));
-
-          const issued = progress === 100 || e.certificateIssued;
-          const certId = issued ? e.certificateId || `SS-CERT-${Date.now().toString().slice(-6)}` : undefined;
-
-          return {
-            ...e,
-            completedLessons: completed,
-            progress,
-            lastAccessedAt: new Date().toISOString(),
-            certificateIssued: issued,
-            certificateId: certId,
-            certificateIssuedAt: issued ? e.certificateIssuedAt || new Date().toISOString() : undefined,
-          };
-        }
-        return e;
-      })
+    const computed = computeCourseProgress(
+      enrollment.completedLessons || [],
+      lessonId,
+      totalLessons,
+      enrollment.certificateId
     );
+    const nowIso = new Date().toISOString();
+
+    try {
+      await updateDoc(
+        doc(db, 'enrollments', enrollment.id),
+        stripUndefined({
+          completedLessons: computed.completedLessons,
+          progress: computed.progress,
+          lastAccessedAt: nowIso,
+          certificateIssued: computed.certificateIssued,
+          ...(computed.certificateId ? { certificateId: computed.certificateId } : {}),
+          ...(computed.certificateIssued
+            ? { certificateIssuedAt: enrollment.certificateIssuedAt || nowIso }
+            : {}),
+        })
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `enrollments/${enrollment.id}`);
+    }
   };
 
   // Wishlist
@@ -806,150 +1300,339 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  // Bank & Site settings
-  const updateSiteSettings = (settings: Partial<SiteSettings>) => {
-    setSiteSettings((prev) => ({ ...prev, ...settings }));
-    logAdminAction('Site Settings Updated', 'General Configuration');
-    showToast('Site settings updated.', 'success');
-  };
-
-  const updateBankAccount = (account: BankAccountSetting) => {
-    setSiteSettings((prev) => ({
-      ...prev,
-      bankAccounts: prev.bankAccounts.map((b) => (b.id === account.id ? account : b)),
-    }));
-    logAdminAction('Bank Account Updated', `${account.method} (${account.accountTitle})`);
-    showToast('Bank details updated.', 'success');
-  };
-
-  const addBankAccount = (account: Omit<BankAccountSetting, 'id'>) => {
-    const newAcc: BankAccountSetting = {
-      ...account,
-      id: `bank_${Date.now()}`,
+  // Site Settings, Bank Accounts & Custom Links
+  const updateSiteSettings = async (settings: Partial<SiteSettings>) => {
+    if (!db) return;
+    const nextSettings: SiteSettings = {
+      ...siteSettings,
+      ...settings,
     };
-    setSiteSettings((prev) => ({
-      ...prev,
-      bankAccounts: [...prev.bankAccounts, newAcc],
-    }));
-    logAdminAction('New Bank Account Added', newAcc.method);
-    showToast('New bank payment method added.', 'success');
+    try {
+      await setDoc(doc(db, 'siteSettings', 'main'), stripUndefined(nextSettings));
+      await logAdminAction('Site Settings Updated', 'General, Footer & Links Configuration');
+      showToast('Settings synced to live platform!', 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'siteSettings/main');
+    }
   };
 
-  const deleteBankAccount = (id: string) => {
-    const found = siteSettings.bankAccounts.find((b) => b.id === id);
-    setSiteSettings((prev) => ({
-      ...prev,
-      bankAccounts: prev.bankAccounts.filter((b) => b.id !== id),
-    }));
-    if (found) logAdminAction('Bank Account Removed', found.method);
-    showToast('Bank account removed.', 'info');
+  const updateBankAccount = async (account: BankAccountSetting) => {
+    const nextAccounts = siteSettings.bankAccounts.map((b) => (b.id === account.id ? account : b));
+    await updateSiteSettings({ bankAccounts: nextAccounts });
+  };
+
+  const addBankAccount = async (account: Omit<BankAccountSetting, 'id'>) => {
+    const newAcc: BankAccountSetting = { ...account, id: `bank_${Date.now()}` };
+    await updateSiteSettings({ bankAccounts: [...siteSettings.bankAccounts, newAcc] });
+  };
+
+  const deleteBankAccount = async (id: string) => {
+    await updateSiteSettings({
+      bankAccounts: siteSettings.bankAccounts.filter((b) => b.id !== id),
+    });
+  };
+
+  const addCustomLink = async (link: Omit<CustomLink, 'id'>) => {
+    const newLink: CustomLink = {
+      ...link,
+      id: `link_${Date.now()}`,
+      label: clampString(link.label, 60),
+      url: clampString(link.url, 500),
+    };
+    await updateSiteSettings({
+      customLinks: [...(siteSettings.customLinks || []), newLink],
+    });
+  };
+
+  const updateCustomLink = async (link: CustomLink) => {
+    await updateSiteSettings({
+      customLinks: (siteSettings.customLinks || []).map((l) => (l.id === link.id ? link : l)),
+    });
+  };
+
+  const deleteCustomLink = async (id: string) => {
+    await updateSiteSettings({
+      customLinks: (siteSettings.customLinks || []).filter((l) => l.id !== id),
+    });
+  };
+
+  // Latest News Updates (Top of Customer Panel)
+  const addNewsUpdate = async (
+    news: Omit<NewsUpdate, 'id' | 'createdAt' | 'createdBy'>
+  ) => {
+    if (!db) return;
+    const id = `news_${Date.now()}`;
+    const payload = sanitizeNewsPayload({
+      ...news,
+      id,
+      createdAt: new Date().toISOString(),
+      createdBy: currentUser?.email || PRIMARY_ADMIN_CREDENTIAL.email,
+    });
+    try {
+      await setDoc(doc(db, 'news', id), stripUndefined(payload));
+      await logAdminAction('Latest News Published', payload.title);
+      showToast('Latest news update published to top of Customer Panel!', 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `news/${id}`);
+    }
+  };
+
+  const updateNewsUpdate = async (id: string, updates: Partial<NewsUpdate>) => {
+    if (!db) return;
+    const existing = newsUpdates.find((n) => n.id === id);
+    if (!existing) return;
+    const payload = sanitizeNewsPayload({ ...existing, ...updates });
+    try {
+      await setDoc(doc(db, 'news', id), stripUndefined(payload));
+      await logAdminAction('Latest News Updated', payload.title);
+      showToast('News update saved!', 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `news/${id}`);
+    }
+  };
+
+  const toggleNewsActive = async (id: string) => {
+    const existing = newsUpdates.find((n) => n.id === id);
+    if (!existing) return;
+    await updateNewsUpdate(id, { active: !existing.active });
+  };
+
+  const deleteNewsUpdate = async (id: string) => {
+    if (!db) return;
+    const existing = newsUpdates.find((n) => n.id === id);
+    try {
+      await deleteDoc(doc(db, 'news', id));
+      if (existing) await logAdminAction('Latest News Deleted', existing.title);
+      showToast('News item deleted.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `news/${id}`);
+    }
+  };
+
+  // Core Team Behind SkillSwap CRUD
+  const addTeamMember = async (
+    member: Omit<AdminProfile, 'id' | 'createdAt' | 'updatedAt'>
+  ) => {
+    if (!db) return;
+    const id = `team_${Date.now()}`;
+    const nowIso = new Date().toISOString();
+    const payload = sanitizeTeamMemberPayload({
+      ...member,
+      id,
+      order: member.order ?? teamMembers.length + 1,
+      active: member.active !== false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    try {
+      await setDoc(doc(db, 'team', id), stripUndefined(payload));
+      await logAdminAction('Team Member Added', payload.name, payload.roleTitle);
+      showToast(`Team member "${payload.name}" added to Core Team!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `team/${id}`);
+    }
+  };
+
+  const updateTeamMember = async (id: string, updates: Partial<AdminProfile>) => {
+    if (!db) return;
+    const existing = teamMembers.find((m) => m.id === id);
+    if (!existing) return;
+    const payload = sanitizeTeamMemberPayload({
+      ...existing,
+      ...updates,
+      id,
+      updatedAt: new Date().toISOString(),
+    });
+    try {
+      await setDoc(doc(db, 'team', id), stripUndefined(payload));
+      await logAdminAction('Team Member Updated', payload.name, payload.roleTitle);
+      showToast(`Updated "${payload.name}" in Core Team!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `team/${id}`);
+    }
+  };
+
+  const deleteTeamMember = async (id: string) => {
+    if (!db) return;
+    const existing = teamMembers.find((m) => m.id === id);
+    try {
+      await deleteDoc(doc(db, 'team', id));
+      if (existing) await logAdminAction('Team Member Removed', existing.name);
+      showToast('Team member removed from Core Team.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `team/${id}`);
+    }
   };
 
   // Coupons
-  const addCoupon = (data: Omit<Coupon, 'id' | 'usedCount'>) => {
+  const addCoupon = async (data: Omit<Coupon, 'id' | 'usedCount'>) => {
+    if (!db) return;
+    const id = `coup_${Date.now()}`;
     const newCoupon: Coupon = {
       ...data,
-      id: `coup_${Date.now()}`,
+      id,
+      code: clampString(data.code.toUpperCase(), 40),
       usedCount: 0,
     };
-    setCoupons((prev) => [newCoupon, ...prev]);
-    logAdminAction('Coupon Created', newCoupon.code, `${newCoupon.value}${newCoupon.type === 'percent' ? '%' : ' PKR'} off`);
-    showToast(`Coupon ${newCoupon.code} created!`, 'success');
+    try {
+      await setDoc(doc(db, 'coupons', id), stripUndefined(newCoupon));
+      await logAdminAction('Coupon Created', newCoupon.code);
+      showToast(`Coupon ${newCoupon.code} created!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `coupons/${id}`);
+    }
   };
 
-  const toggleCouponActive = (id: string) => {
-    setCoupons((prev) =>
-      prev.map((c) => {
-        if (c.id === id) {
-          const next = !c.active;
-          logAdminAction(`Coupon ${c.code} ${next ? 'Activated' : 'Deactivated'}`, c.code);
-          return { ...c, active: next };
-        }
-        return c;
-      })
-    );
-  };
-
-  const deleteCoupon = (id: string) => {
+  const toggleCouponActive = async (id: string) => {
+    if (!db) return;
     const c = coupons.find((item) => item.id === id);
-    setCoupons((prev) => prev.filter((item) => item.id !== id));
-    if (c) logAdminAction('Coupon Deleted', c.code);
-    showToast('Coupon removed.', 'info');
+    if (!c) return;
+    try {
+      await updateDoc(doc(db, 'coupons', id), { active: !c.active });
+      await logAdminAction(`Coupon ${c.code} ${!c.active ? 'Activated' : 'Deactivated'}`, c.code);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `coupons/${id}`);
+    }
+  };
+
+  const deleteCoupon = async (id: string) => {
+    if (!db) return;
+    const c = coupons.find((item) => item.id === id);
+    try {
+      await deleteDoc(doc(db, 'coupons', id));
+      if (c) await logAdminAction('Coupon Deleted', c.code);
+      showToast('Coupon removed.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `coupons/${id}`);
+    }
   };
 
   // Reviews
-  const addReview = (courseId: string, rating: number, comment: string) => {
-    if (!currentUser) return;
+  const addReview = async (courseId: string, rating: number, comment: string) => {
+    if (!db || !currentUser || !auth?.currentUser) {
+      showToast('Please sign in to submit a review.', 'error');
+      return;
+    }
+    const id = `rev_${Date.now()}`;
     const newReview: Review = {
-      id: `rev_${Date.now()}`,
+      id,
       courseId,
-      userId: currentUser.uid,
-      userName: currentUser.name,
-      userAvatar: currentUser.photoURL,
-      rating,
-      comment,
+      userId: auth.currentUser.uid,
+      userName: clampString(currentUser.name, 100),
+      userAvatar: clampString(currentUser.photoURL, 500),
+      rating: Math.max(1, Math.min(5, rating)),
+      comment: clampString(comment, 1000),
       approved: false,
       createdAt: new Date().toISOString(),
     };
-    setReviews((prev) => [newReview, ...prev]);
-    showToast('Review submitted! It will appear after admin review.', 'info');
+    try {
+      await setDoc(doc(db, 'reviews', id), stripUndefined(newReview));
+      showToast('Review submitted! It will appear once approved by admin.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `reviews/${id}`);
+    }
   };
 
-  const toggleApproveReview = (id: string) => {
-    setReviews((prev) =>
-      prev.map((r) => {
-        if (r.id === id) {
-          const next = !r.approved;
-          logAdminAction(`Review ${next ? 'Approved' : 'Unapproved'}`, `Review by ${r.userName}`);
-          return { ...r, approved: next };
-        }
-        return r;
-      })
-    );
-    showToast('Review status updated.', 'success');
+  const toggleApproveReview = async (id: string) => {
+    if (!db) return;
+    const rev = reviews.find((r) => r.id === id);
+    if (!rev) return;
+    try {
+      await updateDoc(doc(db, 'reviews', id), { approved: !rev.approved });
+      await logAdminAction(`Review ${!rev.approved ? 'Approved' : 'Unapproved'}`, `Review by ${rev.userName}`);
+      showToast('Review status updated.', 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `reviews/${id}`);
+    }
   };
 
-  const deleteReview = (id: string) => {
-    setReviews((prev) => prev.filter((r) => r.id !== id));
-    logAdminAction('Review Deleted', `Review ID: ${id}`);
-    showToast('Review deleted.', 'info');
+  const deleteReview = async (id: string) => {
+    if (!db) return;
+    try {
+      await deleteDoc(doc(db, 'reviews', id));
+      await logAdminAction('Review Deleted', `Review ID: ${id}`);
+      showToast('Review deleted.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `reviews/${id}`);
+    }
   };
 
-  // Messages
-  const sendMessage = (name: string, email: string, subject: string, message: string) => {
-    const newMsg: ContactMessage = {
-      id: `msg_${Date.now()}`,
-      name,
-      email,
-      subject,
-      message,
-      status: 'new',
-      createdAt: new Date().toISOString(),
+  // Students Access Moderation & Manual Enrollment Control
+  const toggleBlockStudent = async (uid: string) => {
+    if (!db) return;
+    const s = studentsList.find((u) => u.uid === uid);
+    if (!s) return;
+    try {
+      await updateDoc(doc(db, 'users', uid), { blocked: !s.blocked });
+      await logAdminAction(`${!s.blocked ? 'Blocked' : 'Unblocked'} Student`, s.name, s.email);
+      showToast('Student access status updated.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const adminGrantCourseAccess = async (userId: string, courseId: string) => {
+    const firestore = db;
+    if (!firestore) return;
+    const student = studentsList.find((u) => u.uid === userId);
+    const course = courses.find((c) => c.id === courseId);
+    if (!student || !course) return;
+
+    const enrollmentId = `${userId}_${courseId}`;
+    const alreadyExists = enrollments.some((e) => e.userId === userId && e.courseId === courseId);
+    if (alreadyExists) {
+      showToast(`${student.name} already has access to "${course.title}".`, 'info');
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const newEnrollment: Enrollment = {
+      id: enrollmentId,
+      userId,
+      courseId,
+      orderId: `ADMIN-GRANT-${Date.now().toString().slice(-5)}`,
+      progress: 0,
+      completedLessons: [],
+      enrolledAt: nowIso,
+      lastAccessedAt: nowIso,
+      certificateIssued: false,
     };
-    setMessages((prev) => [newMsg, ...prev]);
-    showToast('Thank you! Your message has been received by SkillSwap support.', 'success');
+
+    try {
+      const batch = writeBatch(firestore);
+      batch.set(doc(firestore, 'enrollments', enrollmentId), stripUndefined(newEnrollment));
+      batch.update(doc(firestore, 'courses', course.id), {
+        studentsCount: (course.studentsCount || 0) + 1,
+        updatedAt: nowIso,
+      });
+      await batch.commit();
+      await logAdminAction(
+        'Course Access Granted',
+        course.title,
+        `Unlocked manually for ${student.name} (${student.email})`
+      );
+      showToast(`Unlocked "${course.title}" for ${student.name}!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `enrollments/${enrollmentId}`);
+    }
   };
 
-  const updateMessageStatus = (id: string, status: 'new' | 'replied' | 'archived') => {
-    setMessages((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, status } : m))
-    );
-    showToast(`Message marked as ${status}.`, 'info');
-  };
-
-  // Students
-  const toggleBlockStudent = (uid: string) => {
-    setStudentsList((prev) =>
-      prev.map((s) => {
-        if (s.uid === uid) {
-          const nextBlocked = !s.blocked;
-          logAdminAction(`${nextBlocked ? 'Blocked' : 'Unblocked'} Student`, s.name, s.email);
-          return { ...s, blocked: nextBlocked };
-        }
-        return s;
-      })
-    );
-    showToast('Student access status updated.', 'info');
+  const adminRevokeEnrollment = async (enrollmentId: string) => {
+    if (!db) return;
+    const enr = enrollments.find((e) => e.id === enrollmentId);
+    const student = studentsList.find((u) => u.uid === enr?.userId);
+    const course = courses.find((c) => c.id === enr?.courseId);
+    try {
+      await deleteDoc(doc(db, 'enrollments', enrollmentId));
+      await logAdminAction(
+        'Course Access Revoked',
+        course?.title || enrollmentId,
+        student ? `Revoked for ${student.email}` : undefined
+      );
+      showToast('Course access revoked immediately.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `enrollments/${enrollmentId}`);
+    }
   };
 
   return (
@@ -960,16 +1643,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currency,
         toggleCurrency,
         formatPrice,
+        authReady,
         currentUser,
         currentRole,
-        loginAsStudent,
         loginWithStudentCredentials,
         loginWithGoogle,
         loginAdminWithCredentials,
         logout,
         updateUserProfile,
         primaryAdminCredential: PRIMARY_ADMIN_CREDENTIAL,
-        adminTeam: ADMIN_TEAM,
+        adminTeam: teamMembers,
+        addTeamMember,
+        updateTeamMember,
+        deleteTeamMember,
         courses,
         instructors,
         categories,
@@ -1010,6 +1696,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateBankAccount,
         addBankAccount,
         deleteBankAccount,
+        addCustomLink,
+        updateCustomLink,
+        deleteCustomLink,
+        newsUpdates,
+        addNewsUpdate,
+        updateNewsUpdate,
+        toggleNewsActive,
+        deleteNewsUpdate,
         auditLogs,
         logAdminAction,
         coupons,
@@ -1020,11 +1714,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addReview,
         toggleApproveReview,
         deleteReview,
-        messages,
-        sendMessage,
-        updateMessageStatus,
         studentsList,
         toggleBlockStudent,
+        adminGrantCourseAccess,
+        adminRevokeEnrollment,
         toast,
         showToast,
       }}

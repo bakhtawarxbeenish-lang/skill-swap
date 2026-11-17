@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Course } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { getCourseAccessState } from '../../utils/platformLogic';
 import { Star, Clock, BookOpen, Heart, ShoppingCart, Check } from 'lucide-react';
 
 interface CourseCardProps {
@@ -17,14 +18,22 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course }) => {
     toggleWishlist,
     addToCart,
     cart,
-    isEnrolled,
+    enrollments,
+    orders,
+    currentUser,
   } = useApp();
 
   const instructor = instructors.find((i) => i.id === course.instructorId);
   const category = categories.find((c) => c.id === course.categoryId);
   const isSaved = wishlist.includes(course.id);
   const inCart = cart.some((item) => item.courseId === course.id);
-  const enrolled = isEnrolled(course.id);
+  const accessState = getCourseAccessState({
+    user: currentUser,
+    courseId: course.id,
+    enrollments,
+    orders,
+  });
+  const enrolled = accessState.status === 'unlocked';
 
   return (
     <div className="group relative flex flex-col rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 overflow-hidden hover:shadow-2xl hover:shadow-violet-500/10 hover:-translate-y-1.5 transition-all duration-300">
@@ -130,6 +139,20 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course }) => {
                 className="px-4 py-2 rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors flex items-center gap-1 shadow-sm"
               >
                 <Check className="w-3.5 h-3.5" /> Continue
+              </Link>
+            ) : accessState.status === 'pending_approval' ? (
+              <Link
+                to="/account?tab=orders"
+                className="px-3.5 py-2 rounded-full text-xs font-bold bg-sky-600/15 text-sky-700 dark:text-sky-300 hover:bg-sky-600/25 transition-colors flex items-center gap-1"
+              >
+                <Clock className="w-3.5 h-3.5" /> Awaiting Approval
+              </Link>
+            ) : accessState.status === 'pending_payment' ? (
+              <Link
+                to="/account?tab=orders"
+                className="px-3.5 py-2 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 transition-colors"
+              >
+                Upload Receipt
               </Link>
             ) : inCart ? (
               <Link

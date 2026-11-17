@@ -1,145 +1,87 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import confetti from 'canvas-confetti';
 import {
-  Play,
-  Pause,
-  RotateCcw,
-  RotateCw,
-  Volume2,
-  VolumeX,
-  Maximize,
   CheckCircle2,
   Circle,
   FileText,
-  Code2,
   Download,
   Award,
   ArrowLeft,
-  ChevronRight,
-  BookOpen,
-  Sparkles,
-  MessageCircle,
-  Share2,
+  Lock,
+  Clock,
+  AlertTriangle,
+  ShieldAlert,
+  ShoppingCart,
+  LogIn,
 } from 'lucide-react';
 import { CertificateModal } from '../components/certificates/CertificateModal';
+import { SmartVideoPlayer } from '../components/video/SmartVideoPlayer';
+import { getCourseAccessState, isAuthorizedAdminEmail } from '../utils/platformLogic';
 
 export const Learn: React.FC = () => {
   const { courseId } = useParams<{ courseId: string }>();
-  const navigate = useNavigate();
-  const { courses, enrollments, currentUser, markLessonComplete, isEnrolled, showToast } = useApp();
+  const {
+    courses,
+    enrollments,
+    orders,
+    currentUser,
+    currentRole,
+    authReady,
+    markLessonComplete,
+    showToast,
+  } = useApp();
 
-  const course = courses.find((c) => c.id === courseId);
-  const enrollment = enrollments.find((e) => e.userId === currentUser?.uid && e.courseId === courseId);
+  const course = courses.find((c) => c.id === courseId || c.slug === courseId);
+  const enrollment = enrollments.find((e) => e.userId === currentUser?.uid && e.courseId === course?.id);
 
-  // Video and Active Lesson state
   const firstLesson = course?.modules?.[0]?.lessons?.[0];
   const [activeLessonId, setActiveLessonId] = useState<string>(firstLesson?.id || '');
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [isMuted, setIsMuted] = useState(false);
   const [activeTab, setActiveTab] = useState<'notes' | 'resources' | 'discussion'>('notes');
   const [showCertificateModal, setShowCertificateModal] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
+  // Sync activeLessonId when course finishes loading
+  useEffect(() => {
+    if (!activeLessonId && firstLesson?.id) {
+      setActiveLessonId(firstLesson.id);
+    }
+  }, [activeLessonId, firstLesson?.id]);
 
   // Find active lesson & module
   let activeLesson = firstLesson;
-  let activeModuleTitle = '';
   if (course?.modules) {
     for (const mod of course.modules) {
       const found = mod.lessons.find((l) => l.id === activeLessonId);
       if (found) {
         activeLesson = found;
-        activeModuleTitle = mod.title;
         break;
       }
     }
   }
 
-  // Check enrollment
-  useEffect(() => {
-    if (course && !isEnrolled(course.id)) {
-      showToast('Please enroll in this course first to access full video lessons.', 'info');
-    }
-  }, [course, isEnrolled]);
+  const isAdminViewer =
+    currentRole === 'admin' && Boolean(currentUser) && isAuthorizedAdminEmail(currentUser?.email);
 
-  const handlePlayPause = () => {
-    if (!videoRef.current) return;
-    if (isPlaying) {
-      videoRef.current.pause();
-      setIsPlaying(false);
-    } else {
-      videoRef.current.play();
-      setIsPlaying(true);
-    }
-  };
+  const accessState = course
+    ? getCourseAccessState({
+        user: currentUser,
+        courseId: course.id,
+        enrollments,
+        orders,
+      })
+    : { status: 'locked' as const };
 
-  const handleTimeUpdate = () => {
-    if (videoRef.current) {
-      setCurrentTime(videoRef.current.currentTime);
-    }
-  };
-
-  const handleLoadedMetadata = () => {
-    if (videoRef.current) {
-      setDuration(videoRef.current.duration);
-    }
-  };
-
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const time = parseFloat(e.target.value);
-    if (videoRef.current) {
-      videoRef.current.currentTime = time;
-      setCurrentTime(time);
-    }
-  };
-
-  const handleSkip = (seconds: number) => {
-    if (videoRef.current) {
-      videoRef.current.currentTime = Math.min(
-        Math.max(0, videoRef.current.currentTime + seconds),
-        duration
-      );
-    }
-  };
-
-  const handleSpeedChange = (speed: number) => {
-    setPlaybackSpeed(speed);
-    if (videoRef.current) {
-      videoRef.current.playbackRate = speed;
-    }
-  };
-
-  const handleToggleMute = () => {
-    if (videoRef.current) {
-      videoRef.current.muted = !isMuted;
-      setIsMuted(!isMuted);
-    }
-  };
-
-  const handleFullScreen = () => {
-    if (videoRef.current) {
-      if (videoRef.current.requestFullscreen) {
-        videoRef.current.requestFullscreen();
-      }
-    }
-  };
-
-  const formatTime = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const remainingSecs = Math.floor(secs % 60);
-    return `${mins}:${remainingSecs < 10 ? '0' : ''}${remainingSecs}`;
-  };
+  const hasCourseAccess = isAdminViewer || accessState.status === 'unlocked';
 
   const handleCompleteActiveLesson = () => {
-    if (!course || !activeLesson) return;
+    if (!course || !activeLesson || !hasCourseAccess) return;
+    if (isAdminViewer && !enrollment) {
+      showToast('Admin preview mode — student progress is tracked for enrolled learners.', 'info');
+      return;
+    }
     markLessonComplete(course.id, activeLesson.id);
 
-    // Trigger celebratory confetti
     confetti({
       particleCount: 80,
       spread: 70,
@@ -150,13 +92,168 @@ export const Learn: React.FC = () => {
     showToast(`Lesson "${activeLesson.title}" completed!`, 'success');
   };
 
+  if (!authReady) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center px-4 py-20">
+        <div className="text-center space-y-3">
+          <div className="w-8 h-8 border-2 border-violet-600 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs text-slate-500">Verifying enrollment status...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!course) {
     return (
       <div className="max-w-md mx-auto px-4 py-20 text-center space-y-4">
-        <h2 className="text-xl font-bold">Course not found</h2>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Course not found</h2>
         <Link to="/courses" className="text-xs font-semibold text-violet-600 underline">
           Browse Courses
         </Link>
+      </div>
+    );
+  }
+
+  // STRICT PURCHASE APPROVAL LOCK GATE:
+  // No video URL, iframe, or player is rendered until Admin approves payment/enrollment.
+  if (!hasCourseAccess) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-14 sm:py-20">
+        <div className="rounded-3xl p-6 sm:p-8 glass-panel border border-slate-200/80 dark:border-white/10 shadow-2xl text-center space-y-5">
+          <div
+            className={`w-16 h-16 rounded-3xl mx-auto flex items-center justify-center shadow-lg ${
+              accessState.status === 'pending_approval'
+                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                : accessState.status === 'rejected' || accessState.status === 'blocked'
+                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                : 'bg-violet-600/15 text-violet-600 dark:text-violet-400'
+            }`}
+          >
+            {accessState.status === 'pending_approval' ? (
+              <Clock className="w-8 h-8" />
+            ) : accessState.status === 'blocked' ? (
+              <ShieldAlert className="w-8 h-8" />
+            ) : accessState.status === 'rejected' ? (
+              <AlertTriangle className="w-8 h-8" />
+            ) : (
+              <Lock className="w-8 h-8" />
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">
+              {course.title}
+            </div>
+
+            {!currentUser ? (
+              <>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+                  Sign In to Access This Masterclass
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Course videos are strictly protected. Sign in with your purchased customer account or complete enrollment first.
+                </p>
+              </>
+            ) : accessState.status === 'blocked' ? (
+              <>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+                  Account Access Suspended
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Your account has been restricted by an administrator. Contact SkillSwap support if you believe this is an error.
+                </p>
+              </>
+            ) : accessState.status === 'pending_approval' ? (
+              <>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+                  Awaiting Admin Payment Approval
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Your receipt for order <strong className="font-mono text-slate-900 dark:text-white">{accessState.orderNumber}</strong> is under verification. This course unlocks automatically the moment an admin approves your purchase.
+                </p>
+              </>
+            ) : accessState.status === 'pending_payment' ? (
+              <>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+                  Payment Proof Required
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Order <strong className="font-mono text-slate-900 dark:text-white">{accessState.orderNumber}</strong> is awaiting your bank transfer screenshot and Transaction ID before admin approval.
+                </p>
+              </>
+            ) : accessState.status === 'rejected' ? (
+              <>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+                  Payment Receipt Rejected
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Order <strong className="font-mono text-slate-900 dark:text-white">{accessState.orderNumber}</strong> could not be approved
+                  {accessState.rejectReason ? `: "${accessState.rejectReason}"` : '.'} Re-upload a clear receipt from your Orders tab.
+                </p>
+              </>
+            ) : (
+              <>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+                  Course Locked — Enrollment Required
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Purchase this course and complete bank verification to unlock all {course.lessonsCount} video lessons, downloadable repositories, and your verified certificate.
+                </p>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            {!currentUser ? (
+              <>
+                <Link
+                  to="/account"
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md flex items-center justify-center gap-2"
+                >
+                  <LogIn className="w-4 h-4" /> Sign In to Customer Portal
+                </Link>
+                <Link
+                  to={`/courses/${course.slug}`}
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
+                >
+                  View Course Details
+                </Link>
+              </>
+            ) : accessState.status === 'pending_approval' ||
+              accessState.status === 'pending_payment' ||
+              accessState.status === 'rejected' ? (
+              <>
+                <Link
+                  to="/account?tab=orders"
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md"
+                >
+                  Open My Orders &amp; Receipts
+                </Link>
+                <Link
+                  to={`/courses/${course.slug}`}
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
+                >
+                  Back to Course
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to={`/courses/${course.slug}`}
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md flex items-center justify-center gap-2"
+                >
+                  <ShoppingCart className="w-4 h-4" /> Enroll to Unlock Course
+                </Link>
+                <Link
+                  to="/courses"
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
+                >
+                  Browse Catalog
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     );
   }
@@ -168,17 +265,18 @@ export const Learn: React.FC = () => {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       {/* Top Learning Navigation Bar */}
       <header className="h-16 px-4 sm:px-6 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-4 sticky top-0 z-30 backdrop-blur-md">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <Link
-            to="/account?tab=courses"
-            className="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition-colors"
-            title="Back to Student Portal"
+            to={isAdminViewer ? '/admin' : '/account?tab=courses'}
+            className="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition-colors shrink-0"
+            title={isAdminViewer ? 'Back to Admin Control Center' : 'Back to Student Portal'}
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div className="max-w-md sm:max-w-lg truncate">
             <div className="text-[11px] text-slate-400 font-medium truncate">
               {course.title}
+              {isAdminViewer && !enrollment ? ' (Admin Preview)' : ''}
             </div>
             <div className="font-bold text-xs sm:text-sm text-white truncate">
               {activeLesson?.title || 'Interactive Lesson'}
@@ -187,7 +285,7 @@ export const Learn: React.FC = () => {
         </div>
 
         {/* Progress & Mark Complete Action */}
-        <div className="flex items-center gap-3 sm:gap-5">
+        <div className="flex items-center gap-3 sm:gap-5 shrink-0">
           <div className="hidden sm:flex items-center gap-2 text-xs">
             <span className="text-slate-400">Progress:</span>
             <span className="font-bold text-emerald-400">{progressPercent}%</span>
@@ -211,123 +309,43 @@ export const Learn: React.FC = () => {
 
           <button
             onClick={handleCompleteActiveLesson}
-            className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
               isCompleted
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                 : 'bg-violet-600 hover:bg-violet-500 text-white'
             }`}
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>{isCompleted ? 'Completed' : 'Mark as Complete'}</span>
+            <span className="hidden sm:inline">{isCompleted ? 'Completed' : 'Mark as Complete'}</span>
+            <span className="sm:hidden">{isCompleted ? 'Done' : 'Complete'}</span>
           </button>
         </div>
       </header>
 
       {/* Main Workspace: Video + Sidebar */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-        {/* Left Column: Video Player & Tabs */}
+        {/* Left Column: Smart Video Player (YouTube / Google Drive / Vimeo / Loom / Direct MP4) & Tabs */}
         <div className="lg:col-span-8 xl:col-span-9 flex flex-col bg-black">
-          {/* Video Player Box */}
-          <div className="relative aspect-video w-full bg-black flex items-center justify-center group overflow-hidden">
-            <video
-              ref={videoRef}
-              src={activeLesson?.videoUrl || course.introVideoUrl}
-              onTimeUpdate={handleTimeUpdate}
-              onLoadedMetadata={handleLoadedMetadata}
-              onClick={handlePlayPause}
-              className="w-full h-full object-contain cursor-pointer"
-            />
-
-            {/* Custom Video Control Overlay */}
-            <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/90 via-black/40 to-transparent opacity-95 group-hover:opacity-100 transition-opacity space-y-2">
-              {/* Timeline seek bar */}
-              <input
-                type="range"
-                min="0"
-                max={duration || 100}
-                value={currentTime}
-                onChange={handleSeek}
-                className="w-full h-1.5 bg-slate-700 accent-violet-500 rounded-lg cursor-pointer"
-              />
-
-              <div className="flex items-center justify-between text-xs text-white">
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={handlePlayPause}
-                    className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors"
-                  >
-                    {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-                  </button>
-
-                  <button
-                    onClick={() => handleSkip(-10)}
-                    className="text-slate-300 hover:text-white transition-colors"
-                    title="Rewind 10s"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => handleSkip(10)}
-                    className="text-slate-300 hover:text-white transition-colors"
-                    title="Forward 10s"
-                  >
-                    <RotateCw className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    onClick={handleToggleMute}
-                    className="text-slate-300 hover:text-white transition-colors"
-                  >
-                    {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                  </button>
-
-                  <span className="font-mono text-[11px] text-slate-300">
-                    {formatTime(currentTime)} / {formatTime(duration)}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  {/* Playback speed buttons */}
-                  <div className="flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-full text-[11px] font-semibold">
-                    {[1, 1.25, 1.5, 2].map((sp) => (
-                      <button
-                        key={sp}
-                        onClick={() => handleSpeedChange(sp)}
-                        className={`px-1.5 py-0.5 rounded ${
-                          playbackSpeed === sp ? 'bg-violet-600 text-white' : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        {sp}x
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    onClick={handleFullScreen}
-                    className="text-slate-300 hover:text-white"
-                    title="Fullscreen"
-                  >
-                    <Maximize className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <SmartVideoPlayer
+            videoUrl={activeLesson?.videoUrl || course.introVideoUrl}
+            title={activeLesson?.title || course.title}
+            posterUrl={course.thumbnail}
+          />
 
           {/* Under-video Tabs & Content */}
-          <div className="p-6 bg-slate-900 flex-1 space-y-4">
-            <div className="flex items-center gap-6 border-b border-slate-800 pb-3 text-xs font-semibold">
+          <div className="p-5 sm:p-6 bg-slate-900 flex-1 space-y-4">
+            <div className="flex items-center gap-6 border-b border-slate-800 pb-3 text-xs font-semibold overflow-x-auto">
               <button
                 onClick={() => setActiveTab('notes')}
-                className={`pb-3 -mb-3 transition-colors ${
+                className={`pb-3 -mb-3 shrink-0 transition-colors ${
                   activeTab === 'notes' ? 'border-b-2 border-violet-500 text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Lesson Notes & Architecture
+                Lesson Notes &amp; Architecture
               </button>
               <button
                 onClick={() => setActiveTab('resources')}
-                className={`pb-3 -mb-3 transition-colors ${
+                className={`pb-3 -mb-3 shrink-0 transition-colors ${
                   activeTab === 'resources' ? 'border-b-2 border-violet-500 text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -335,11 +353,11 @@ export const Learn: React.FC = () => {
               </button>
               <button
                 onClick={() => setActiveTab('discussion')}
-                className={`pb-3 -mb-3 transition-colors ${
+                className={`pb-3 -mb-3 shrink-0 transition-colors ${
                   activeTab === 'discussion' ? 'border-b-2 border-violet-500 text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Q&A Discussion
+                Q&amp;A Discussion
               </button>
             </div>
 
@@ -359,7 +377,7 @@ export const Learn: React.FC = () => {
                   <ul className="list-disc list-inside space-y-1 text-slate-300 text-xs">
                     <li>Always decouple domain business rules from presentation view components.</li>
                     <li>Verify payment states server-side before activating digital enrollments.</li>
-                    <li>Utilize responsive CSS variable tokens for smooth dark/light transitions.</li>
+                    <li>Stream external video links directly for smooth, zero-buffer inline playback.</li>
                   </ul>
                 </div>
               </div>
@@ -382,6 +400,8 @@ export const Learn: React.FC = () => {
                       </div>
                       <a
                         href={res.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="px-3.5 py-1.5 rounded-full bg-violet-600 hover:bg-violet-700 text-white font-semibold flex items-center gap-1 transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" /> Download
@@ -407,7 +427,7 @@ export const Learn: React.FC = () => {
                     Question: When using server-side actions, is it better to validate the slip file before passing to the storage bucket?
                   </p>
                   <div className="pl-4 border-l-2 border-violet-500 pt-1 text-violet-300">
-                    <strong>Dr. Shahmeer (Instructor):</strong> Yes! Validate mime-type and size limits (5MB) on the server first before committing.
+                    <strong>Dr. Shahmeer (Instructor):</strong> Yes! Validate mime-type and size limits (5MB) before committing.
                   </div>
                 </div>
               </div>
@@ -427,22 +447,19 @@ export const Learn: React.FC = () => {
           </div>
 
           <div className="divide-y divide-slate-800/80 flex-1">
-            {course.modules?.map((mod, modIdx) => (
+            {course.modules?.map((mod) => (
               <div key={mod.id} className="py-2">
                 <div className="px-4 py-2 text-xs font-bold text-violet-400">
                   {mod.title}
                 </div>
                 <div className="space-y-0.5">
                   {mod.lessons.map((les) => {
-                    const isActive = les.id === activeLessonId;
+                    const isActive = les.id === activeLesson?.id;
                     const done = enrollment?.completedLessons?.includes(les.id);
                     return (
                       <button
                         key={les.id}
-                        onClick={() => {
-                          setActiveLessonId(les.id);
-                          setIsPlaying(false);
-                        }}
+                        onClick={() => setActiveLessonId(les.id)}
                         className={`w-full px-4 py-2.5 text-left text-xs flex items-center justify-between transition-colors ${
                           isActive
                             ? 'bg-violet-600/20 text-white border-l-4 border-violet-500 font-semibold'

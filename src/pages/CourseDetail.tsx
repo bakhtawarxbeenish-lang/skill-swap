@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { SmartVideoPlayer } from '../components/video/SmartVideoPlayer';
+import { getCourseAccessState } from '../utils/platformLogic';
 import {
   Star,
   Clock,
-  BookOpen,
   CheckCircle,
   PlayCircle,
   ShieldCheck,
@@ -12,12 +13,12 @@ import {
   ChevronDown,
   ShoppingCart,
   Heart,
-  Share2,
   Users,
   Video,
   FileText,
   MessageSquare,
   Lock,
+  AlertTriangle,
 } from 'lucide-react';
 
 export const CourseDetail: React.FC = () => {
@@ -32,11 +33,11 @@ export const CourseDetail: React.FC = () => {
     cart,
     wishlist,
     toggleWishlist,
-    isEnrolled,
+    enrollments,
+    orders,
     currentUser,
     reviews,
     addReview,
-    showToast,
   } = useApp();
 
   const [previewVideoUrl, setPreviewVideoUrl] = useState<string | null>(null);
@@ -60,7 +61,13 @@ export const CourseDetail: React.FC = () => {
 
   const instructor = instructors.find((i) => i.id === course.instructorId);
   const category = categories.find((c) => c.id === course.categoryId);
-  const enrolled = isEnrolled(course.id);
+  const accessState = getCourseAccessState({
+    user: currentUser,
+    courseId: course.id,
+    enrollments,
+    orders,
+  });
+  const enrolled = accessState.status === 'unlocked';
   const inCart = cart.some((item) => item.courseId === course.id);
   const isSaved = wishlist.includes(course.id);
   const courseReviews = reviews.filter((r) => r.courseId === course.id && r.approved);
@@ -173,7 +180,7 @@ export const CourseDetail: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white">
-                  Curriculum & Syllabus
+                  Curriculum &amp; Syllabus
                 </h3>
                 <p className="text-xs text-slate-500">
                   {course.modules?.length || 0} modules • {course.lessonsCount} lessons • {course.durationHours} hours total
@@ -208,45 +215,48 @@ export const CourseDetail: React.FC = () => {
 
                       {isOpen && (
                         <div className="divide-y divide-slate-200/60 dark:divide-white/5 border-t border-slate-200/60 dark:border-white/5 bg-white/40 dark:bg-black/20">
-                          {mod.lessons?.map((les) => (
-                            <div
-                              key={les.id}
-                              className="px-5 py-3 flex items-center justify-between gap-4 text-xs"
-                            >
-                              <div className="flex items-center gap-3">
-                                {les.isFreePreview ? (
-                                  <PlayCircle className="w-4 h-4 text-emerald-500 shrink-0" />
-                                ) : (
-                                  <Lock className="w-4 h-4 text-slate-400 shrink-0" />
-                                )}
-                                <div>
-                                  <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                                    <span>{les.title}</span>
-                                    {les.isFreePreview && (
-                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                                        Free Preview
-                                      </span>
+                          {mod.lessons?.map((les) => {
+                            const canPreview = les.isFreePreview || enrolled;
+                            return (
+                              <div
+                                key={les.id}
+                                className="px-5 py-3 flex items-center justify-between gap-4 text-xs"
+                              >
+                                <div className="flex items-center gap-3">
+                                  {canPreview ? (
+                                    <PlayCircle className="w-4 h-4 text-emerald-500 shrink-0" />
+                                  ) : (
+                                    <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                                  )}
+                                  <div>
+                                    <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                                      <span>{les.title}</span>
+                                      {les.isFreePreview && (
+                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                          Free Preview
+                                        </span>
+                                      )}
+                                    </div>
+                                    {les.notes && (
+                                      <div className="text-[11px] text-slate-500 mt-0.5">{les.notes}</div>
                                     )}
                                   </div>
-                                  {les.notes && (
-                                    <div className="text-[11px] text-slate-500 mt-0.5">{les.notes}</div>
+                                </div>
+
+                                <div className="flex items-center gap-3 shrink-0">
+                                  <span className="text-slate-400 font-mono text-[11px]">{les.duration}</span>
+                                  {canPreview && (
+                                    <button
+                                      onClick={() => setPreviewVideoUrl(les.videoUrl)}
+                                      className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-600/10 text-violet-700 dark:text-violet-300 hover:bg-violet-600/20 transition-all flex items-center gap-1"
+                                    >
+                                      <PlayCircle className="w-3.5 h-3.5" /> Watch
+                                    </button>
                                   )}
                                 </div>
                               </div>
-
-                              <div className="flex items-center gap-3 shrink-0">
-                                <span className="text-slate-400 font-mono text-[11px]">{les.duration}</span>
-                                {les.isFreePreview && (
-                                  <button
-                                    onClick={() => setPreviewVideoUrl(les.videoUrl)}
-                                    className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-600/10 text-violet-700 dark:text-violet-300 hover:bg-violet-600/20 transition-all flex items-center gap-1"
-                                  >
-                                    <PlayCircle className="w-3.5 h-3.5" /> Watch
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -302,7 +312,6 @@ export const CourseDetail: React.FC = () => {
               ))}
             </div>
 
-            {/* Leave a review form (per PRD page 7: only enrolled students) */}
             {enrolled && (
               <form
                 onSubmit={handleReviewSubmit}
@@ -384,7 +393,7 @@ export const CourseDetail: React.FC = () => {
                 )}
               </div>
               <p className="text-[11px] text-slate-500">
-                Transparent manual bank transfer / JazzCash fee with instant approval.
+                Course unlocks after admin approves your bank transfer / JazzCash receipt.
               </p>
             </div>
 
@@ -396,6 +405,27 @@ export const CourseDetail: React.FC = () => {
                   className="w-full py-3.5 rounded-full font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 shadow-lg transition-all"
                 >
                   <CheckCircle className="w-4 h-4" /> Go to Learning Portal
+                </Link>
+              ) : accessState.status === 'pending_approval' ? (
+                <Link
+                  to="/account?tab=orders"
+                  className="w-full py-3.5 rounded-full font-bold text-xs bg-sky-600 hover:bg-sky-500 text-white flex items-center justify-center gap-2 shadow-lg transition-all"
+                >
+                  <Clock className="w-4 h-4" /> Awaiting Admin Approval ({accessState.orderNumber})
+                </Link>
+              ) : accessState.status === 'pending_payment' ? (
+                <Link
+                  to="/account?tab=orders"
+                  className="w-full py-3.5 rounded-full font-bold text-xs bg-amber-600 hover:bg-amber-500 text-white flex items-center justify-center gap-2 shadow-lg transition-all"
+                >
+                  <Lock className="w-4 h-4" /> Upload Payment Slip ({accessState.orderNumber})
+                </Link>
+              ) : accessState.status === 'rejected' ? (
+                <Link
+                  to="/account?tab=orders"
+                  className="w-full py-3.5 rounded-full font-bold text-xs bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center gap-2 shadow-lg transition-all"
+                >
+                  <AlertTriangle className="w-4 h-4" /> Payment Rejected — Re-upload Proof
                 </Link>
               ) : (
                 <>
@@ -434,7 +464,7 @@ export const CourseDetail: React.FC = () => {
             <div className="pt-4 border-t border-slate-200/80 dark:border-white/10 space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Verified by Lumina 6-member admin council</span>
+                <span>Verified by SkillSwap admin approval council</span>
               </div>
               <div className="flex items-center gap-2">
                 <Award className="w-4 h-4 text-amber-500 shrink-0" />
@@ -442,35 +472,34 @@ export const CourseDetail: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 <Video className="w-4 h-4 text-violet-500 shrink-0" />
-                <span>Full lifetime access to video player & updates</span>
+                <span>Full lifetime access to inline video player</span>
               </div>
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-sky-500 shrink-0" />
-                <span>Downloadable code repositories & project notes</span>
+                <span>Downloadable code repositories &amp; project notes</span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Video Preview Modal */}
+      {/* Video Preview Modal powered by SmartVideoPlayer */}
       {previewVideoUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
           <div className="relative w-full max-w-3xl bg-black rounded-3xl overflow-hidden shadow-2xl border border-white/20">
             <button
               onClick={() => setPreviewVideoUrl(null)}
-              className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/40 transition-colors"
+              className="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black/90 border border-white/20 transition-colors"
+              aria-label="Close video preview"
             >
               ✕
             </button>
-            <div className="aspect-video w-full bg-black">
-              <video
-                src={previewVideoUrl}
-                controls
-                autoPlay
-                className="w-full h-full object-contain"
-              />
-            </div>
+            <SmartVideoPlayer
+              videoUrl={previewVideoUrl}
+              title={course.title}
+              posterUrl={course.thumbnail}
+              autoPlay
+            />
           </div>
         </div>
       )}

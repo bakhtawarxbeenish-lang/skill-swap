@@ -3,9 +3,15 @@ export type UserRole = 'visitor' | 'student' | 'admin';
 export interface AdminProfile {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   roleTitle: string;
+  specialty?: string;
+  bio?: string;
   avatar: string;
+  order?: number;
+  active?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface User {
@@ -15,7 +21,7 @@ export interface User {
   phone: string;
   photoURL: string;
   role: UserRole;
-  adminId?: string; // which admin profile if admin
+  adminId?: string;
   city?: string;
   country?: string;
   blocked?: boolean;
@@ -37,7 +43,7 @@ export interface Lesson {
   title: string;
   order: number;
   videoUrl: string;
-  duration: string; // e.g. "12:45"
+  duration: string;
   durationSeconds: number;
   isFreePreview: boolean;
   notes?: string;
@@ -151,8 +157,8 @@ export interface Enrollment {
   userId: string;
   courseId: string;
   orderId: string;
-  progress: number; // 0 to 100
-  completedLessons: string[]; // lesson ids
+  progress: number;
+  completedLessons: string[];
   enrolledAt: string;
   lastAccessedAt: string;
   certificateIssued?: boolean;
@@ -173,7 +179,7 @@ export interface Coupon {
 
 export interface BankAccountSetting {
   id: string;
-  method: string; // 'Bank Transfer', 'JazzCash', 'EasyPaisa'
+  method: string;
   accountTitle: string;
   accountNumber: string;
   bankName?: string;
@@ -182,6 +188,26 @@ export interface BankAccountSetting {
   instructions: string;
   enabled: boolean;
   badge?: string;
+}
+
+export interface NewsUpdate {
+  id: string;
+  title: string;
+  message: string;
+  badge: string;
+  linkLabel?: string;
+  linkUrl?: string;
+  active: boolean;
+  createdAt: string;
+  createdBy?: string;
+}
+
+export interface CustomLink {
+  id: string;
+  label: string;
+  url: string;
+  placement: 'customer' | 'footer' | 'both';
+  active: boolean;
 }
 
 export interface SiteSettings {
@@ -202,6 +228,7 @@ export interface SiteSettings {
   copyrightText?: string;
   paymentAssurance1?: string;
   paymentAssurance2?: string;
+  customLinks?: CustomLink[];
 }
 
 export interface AuditLog {
@@ -212,16 +239,6 @@ export interface AuditLog {
   target: string;
   createdAt: string;
   details?: string;
-}
-
-export interface ContactMessage {
-  id: string;
-  name: string;
-  email: string;
-  subject: string;
-  message: string;
-  status: 'new' | 'replied' | 'archived';
-  createdAt: string;
 }
 
 export interface CartItem {

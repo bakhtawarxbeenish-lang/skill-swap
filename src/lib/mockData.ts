@@ -1,23 +1,18 @@
 import {
   AdminProfile,
-  User,
   Category,
   Instructor,
   Course,
   BankAccountSetting,
   SiteSettings,
   Coupon,
-  Order,
-  Enrollment,
-  Review,
-  AuditLog,
-  ContactMessage,
+  NewsUpdate,
 } from '../types';
 
 export const PRIMARY_ADMIN_CREDENTIAL = {
   email: 'adminakillawap@gmail.com',
   fallbackEmail: 'adminakillswap@gmail.com',
-  password: 'Asminakillswap499',
+  runtimeEmail: 'bakhtawarxbeenish@gmail.com',
   name: 'SkillSwap Chief Administrator',
   roleTitle: 'Master System Admin & Founder',
   avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
@@ -29,7 +24,13 @@ export const ADMIN_TEAM: AdminProfile[] = [
     name: 'SkillSwap Chief Administrator',
     email: 'adminakillawap@gmail.com',
     roleTitle: 'Master System Admin & Founder',
+    specialty: 'Curriculum Architecture & Bank Verification',
+    bio: 'Leads SkillSwap engineering tracks, student mentorship, and rapid 1-Link bank transfer approvals.',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+    order: 1,
+    active: true,
+    createdAt: '2026-08-01T10:00:00Z',
+    updatedAt: '2026-08-01T10:00:00Z',
   },
 ];
 
@@ -129,8 +130,8 @@ export const INITIAL_COURSES: Course[] = [
     ratingCount: 348,
     studentsCount: 1420,
     durationHours: 42,
-    modulesCount: 5,
-    lessonsCount: 18,
+    modulesCount: 3,
+    lessonsCount: 6,
     isFeatured: true,
     highlights: [
       '42 hours of practical project-driven video lessons',
@@ -254,8 +255,8 @@ export const INITIAL_COURSES: Course[] = [
     ratingCount: 285,
     studentsCount: 980,
     durationHours: 30,
-    modulesCount: 4,
-    lessonsCount: 14,
+    modulesCount: 1,
+    lessonsCount: 2,
     isFeatured: true,
     highlights: [
       'Comprehensive Material 3 component library included',
@@ -315,11 +316,11 @@ export const INITIAL_COURSES: Course[] = [
     ratingCount: 192,
     studentsCount: 650,
     durationHours: 36,
-    modulesCount: 4,
-    lessonsCount: 16,
+    modulesCount: 1,
+    lessonsCount: 1,
     isFeatured: true,
     highlights: [
-      'Gemini 2.5/3.0 model integration & multimodal reasoning',
+      'Gemini model integration & multimodal reasoning',
       'Function calling, structured JSON output & grounding',
       'Building RAG pipelines with Pinecone and pgvector',
       'Production prompt engineering & evaluation benchmarks',
@@ -365,8 +366,8 @@ export const INITIAL_COURSES: Course[] = [
     ratingCount: 140,
     studentsCount: 520,
     durationHours: 32,
-    modulesCount: 3,
-    lessonsCount: 12,
+    modulesCount: 0,
+    lessonsCount: 0,
     isFeatured: false,
     highlights: [
       'Single codebase for iOS and Android',
@@ -390,7 +391,7 @@ export const INITIAL_BANK_SETTINGS: BankAccountSetting[] = [
     bankName: 'Bank Alfalah Limited',
     branchCode: '0102 (Main Boulevard Branch)',
     iban: 'PK36ALFH0102345678901234',
-    instructions: 'Send fee via your online banking app (1-Link IBFT). Take a screenshot or download the official PDF receipt and upload it on checkout.',
+    instructions: 'Send fee via your online banking app (1-Link IBFT). Take a screenshot and upload it on checkout.',
     enabled: true,
     badge: 'Direct IBFT',
   },
@@ -434,7 +435,37 @@ export const INITIAL_SITE_SETTINGS: SiteSettings = {
   copyrightText: 'SkillSwap EdTech Ltd. All Rights Reserved.',
   paymentAssurance1: 'Bank Alfalah 1-Link IBFT',
   paymentAssurance2: 'JazzCash & EasyPaisa Wallets',
+  customLinks: [
+    {
+      id: 'link_community',
+      label: 'Course Catalog',
+      url: '/courses',
+      placement: 'customer',
+      active: true,
+    },
+    {
+      id: 'link_support',
+      label: 'Help & Admissions',
+      url: '/contact',
+      placement: 'both',
+      active: true,
+    },
+  ],
 };
+
+export const INITIAL_NEWS_UPDATES: NewsUpdate[] = [
+  {
+    id: 'news_welcome',
+    title: 'Real-Time Enrollment & Bank Transfer Verification Live',
+    message: 'Enroll in any SkillSwap masterclass using 1-Link IBFT, JazzCash, or EasyPaisa with instant admin updates.',
+    badge: 'Announcement',
+    linkLabel: 'Explore Courses',
+    linkUrl: '/courses',
+    active: true,
+    createdAt: '2026-11-01T10:00:00Z',
+    createdBy: 'SkillSwap Academic Desk',
+  },
+];
 
 export const INITIAL_COUPONS: Coupon[] = [
   {
@@ -442,181 +473,9 @@ export const INITIAL_COUPONS: Coupon[] = [
     code: 'SWAP20',
     type: 'percent',
     value: 20,
-    expiresAt: '2026-12-31T23:59:59Z',
+    expiresAt: '2027-12-31T23:59:59Z',
     usageLimit: 200,
-    usedCount: 42,
+    usedCount: 0,
     active: true,
-  },
-  {
-    id: 'coup_2',
-    code: 'SKILL1000',
-    type: 'fixed',
-    value: 1000,
-    expiresAt: '2026-11-30T23:59:59Z',
-    usageLimit: 100,
-    usedCount: 18,
-    active: true,
-  },
-];
-
-export const DEFAULT_STUDENT_USER: User = {
-  uid: 'usr_student_aisha',
-  name: 'Aisha Tariq',
-  email: 'aisha.tariq@gmail.com',
-  phone: '+92 321 4455667',
-  photoURL: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-  role: 'student',
-  city: 'Lahore',
-  country: 'Pakistan',
-  createdAt: '2026-09-02T11:00:00Z',
-  lastLogin: '2026-11-03T18:30:00Z',
-  bio: 'Software engineer enthusiast leveling up on SkillSwap.',
-};
-
-export const INITIAL_ENROLLMENTS: Enrollment[] = [
-  {
-    id: 'usr_student_aisha_course_web_fs',
-    userId: 'usr_student_aisha',
-    courseId: 'course_web_fs',
-    orderId: 'ORD-10882',
-    progress: 67,
-    completedLessons: ['les_1_1', 'les_1_2'],
-    enrolledAt: '2026-09-05T12:00:00Z',
-    lastAccessedAt: '2026-11-03T19:00:00Z',
-    certificateIssued: false,
-  },
-  {
-    id: 'usr_student_aisha_course_ui_ux',
-    userId: 'usr_student_aisha',
-    courseId: 'course_ui_ux',
-    orderId: 'ORD-10740',
-    progress: 100,
-    completedLessons: ['les_u1_1', 'les_u1_2'],
-    enrolledAt: '2026-08-25T10:00:00Z',
-    lastAccessedAt: '2026-10-18T16:20:00Z',
-    certificateIssued: true,
-    certificateId: 'SS-CERT-2026-8941',
-    certificateIssuedAt: '2026-10-18T16:30:00Z',
-  },
-];
-
-export const INITIAL_ORDERS: Order[] = [
-  {
-    id: 'ord_1',
-    orderNumber: 'ORD-10925',
-    userId: 'usr_student_aisha',
-    userName: 'Aisha Tariq',
-    userEmail: 'aisha.tariq@gmail.com',
-    userPhone: '+92 321 4455667',
-    items: [
-      {
-        courseId: 'course_ai_gemini',
-        title: 'Applied Generative AI & Gemini API Developer Bootcamp',
-        price: 7200,
-        thumbnail: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?w=400&auto=format&fit=crop&q=80',
-      },
-    ],
-    subtotal: 7200,
-    discount: 1440,
-    couponCode: 'SWAP20',
-    total: 5760,
-    currency: 'PKR',
-    status: 'under_review',
-    paymentMethod: 'Bank Transfer (Alfalah)',
-    paymentProofUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80',
-    transactionId: 'TXN-9842019482',
-    submittedAt: '2026-11-03T17:15:00Z',
-    createdAt: '2026-11-03T17:00:00Z',
-  },
-  {
-    id: 'ord_2',
-    orderNumber: 'ORD-10882',
-    userId: 'usr_student_aisha',
-    userName: 'Aisha Tariq',
-    userEmail: 'aisha.tariq@gmail.com',
-    userPhone: '+92 321 4455667',
-    items: [
-      {
-        courseId: 'course_web_fs',
-        title: 'Modern Full-Stack React 19 & Next.js 15 Masterclass',
-        price: 6500,
-        thumbnail: 'https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=400&auto=format&fit=crop&q=80',
-      },
-    ],
-    subtotal: 6500,
-    discount: 0,
-    total: 6500,
-    currency: 'PKR',
-    status: 'approved',
-    paymentMethod: 'JazzCash Wallet',
-    paymentProofUrl: 'https://images.unsplash.com/photo-1554224154-26032ffc0d07?w=600&auto=format&fit=crop&q=80',
-    transactionId: 'JC-81092847192',
-    reviewedBy: 'adminakillawap@gmail.com (SkillSwap Master Admin)',
-    reviewedAt: '2026-09-05T12:00:00Z',
-    createdAt: '2026-09-05T11:30:00Z',
-  },
-];
-
-export const INITIAL_AUDIT_LOGS: AuditLog[] = [
-  {
-    id: 'audit_1',
-    adminEmail: 'adminakillawap@gmail.com',
-    adminName: 'SkillSwap Master Admin',
-    action: 'Order Approved',
-    target: 'Order #ORD-10882 (Rs. 6,500)',
-    createdAt: '2026-09-05T12:00:00Z',
-    details: 'Verified JazzCash TID JC-81092847192. Course unlocked for Aisha Tariq.',
-  },
-  {
-    id: 'audit_2',
-    adminEmail: 'adminakillawap@gmail.com',
-    adminName: 'SkillSwap Master Admin',
-    action: 'Security Access Hardened',
-    target: 'Admin Gate credentials enforced: adminakillawap@gmail.com',
-    createdAt: '2026-11-03T19:50:00Z',
-    details: 'Customer panel admin link removed. Protected auth gateway active.',
-  },
-];
-
-export const INITIAL_REVIEWS: Review[] = [
-  {
-    id: 'rev_1',
-    courseId: 'course_web_fs',
-    userId: 'usr_student_aisha',
-    userName: 'Aisha Tariq',
-    userAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80',
-    rating: 5,
-    comment: 'The project depth on SkillSwap is unmatched! Bank transfer was approved in minutes.',
-    approved: true,
-    createdAt: '2026-10-01T15:20:00Z',
-  },
-];
-
-export const INITIAL_MESSAGES: ContactMessage[] = [
-  {
-    id: 'msg_1',
-    name: 'Farhan Qureshi',
-    email: 'farhan.q@hotmail.com',
-    subject: 'Corporate Team Training Inquiry',
-    message: 'Hello SkillSwap Team, we have 10 engineers interested in your Full-Stack Next.js curriculum.',
-    status: 'new',
-    createdAt: '2026-11-02T14:40:00Z',
-  },
-];
-
-export const INITIAL_STUDENTS_LIST: User[] = [
-  DEFAULT_STUDENT_USER,
-  {
-    uid: 'usr_student_daniyal',
-    name: 'Daniyal Rehman',
-    email: 'daniyal.rehman@outlook.com',
-    phone: '+92 333 9812734',
-    photoURL: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
-    role: 'student',
-    city: 'Karachi',
-    country: 'Pakistan',
-    createdAt: '2026-09-15T08:30:00Z',
-    lastLogin: '2026-11-02T20:10:00Z',
-    bio: 'Junior frontend developer building React portfolios.',
   },
 ];

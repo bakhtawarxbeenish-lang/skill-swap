@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { filterCustomLinks } from '../../utils/platformLogic';
 import {
   GraduationCap,
   Mail,
@@ -12,12 +13,13 @@ import {
   Linkedin,
   Youtube,
   Instagram,
-  ShieldCheck,
   CheckCircle,
+  ExternalLink,
 } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   const { siteSettings, categories } = useApp();
+  const footerCustomLinks = filterCustomLinks(siteSettings.customLinks, 'footer');
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -104,7 +106,7 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          {/* Col 2: Quick Links */}
+          {/* Col 2: Quick Links + Admin Dynamic Links */}
           <div className="space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">
               Quick Links
@@ -135,6 +137,28 @@ export const Footer: React.FC = () => {
                   Student Portal
                 </Link>
               </li>
+              {footerCustomLinks.map((cl) => (
+                <li key={cl.id}>
+                  {cl.url.startsWith('http') ? (
+                    <a
+                      href={cl.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-violet-600 dark:hover:text-violet-300 transition-colors"
+                    >
+                      <span>{cl.label}</span>
+                      <ExternalLink className="w-3 h-3 opacity-70" />
+                    </a>
+                  ) : (
+                    <Link
+                      to={cl.url}
+                      className="text-slate-600 dark:text-slate-300 hover:text-violet-600 dark:hover:text-violet-300 transition-colors"
+                    >
+                      {cl.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
             </ul>
           </div>
 

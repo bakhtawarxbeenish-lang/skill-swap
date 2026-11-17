@@ -11,20 +11,22 @@
         "phone": { "type": "string", "maxLength": 30 },
         "photoURL": { "type": "string", "maxLength": 500 },
         "role": { "type": "string", "enum": ["student", "admin"] },
+        "adminId": { "type": "string", "maxLength": 80 },
         "city": { "type": "string", "maxLength": 100 },
         "country": { "type": "string", "maxLength": 100 },
         "bio": { "type": "string", "maxLength": 500 },
         "blocked": { "type": "boolean" },
-        "createdAt": { "type": "string" },
-        "lastLogin": { "type": "string" }
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "lastLogin": { "type": "string", "maxLength": 64 }
       },
-      "required": ["uid", "name", "email", "role"]
+      "required": ["uid", "name", "email", "role", "createdAt", "lastLogin"]
     },
     "Course": {
       "title": "Course",
       "description": "SkillSwap masterclass or bootcamp",
       "type": "object",
       "properties": {
+        "id": { "type": "string", "maxLength": 128 },
         "title": { "type": "string", "maxLength": 200 },
         "slug": { "type": "string", "maxLength": 200 },
         "description": { "type": "string", "maxLength": 5000 },
@@ -36,17 +38,26 @@
         "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "All Levels"] },
         "language": { "type": "string", "maxLength": 50 },
         "thumbnail": { "type": "string", "maxLength": 500 },
+        "introVideoUrl": { "type": "string", "maxLength": 500 },
         "status": { "type": "string", "enum": ["draft", "published"] },
         "rating": { "type": "number" },
-        "studentsCount": { "type": "number" }
+        "ratingCount": { "type": "number" },
+        "studentsCount": { "type": "number" },
+        "durationHours": { "type": "number" },
+        "modulesCount": { "type": "number" },
+        "lessonsCount": { "type": "number" },
+        "isFeatured": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["title", "slug", "price", "categoryId", "status"]
+      "required": ["id", "title", "slug", "price", "categoryId", "status", "createdAt", "updatedAt"]
     },
     "Order": {
       "title": "Order",
       "description": "Bank transfer course order with receipt verification",
       "type": "object",
       "properties": {
+        "id": { "type": "string", "maxLength": 128 },
         "orderNumber": { "type": "string", "maxLength": 50 },
         "userId": { "type": "string", "maxLength": 128 },
         "userName": { "type": "string", "maxLength": 100 },
@@ -54,30 +65,146 @@
         "userPhone": { "type": "string", "maxLength": 30 },
         "subtotal": { "type": "number" },
         "discount": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 50 },
         "total": { "type": "number" },
         "currency": { "type": "string", "enum": ["PKR", "USD"] },
         "status": { "type": "string", "enum": ["pending_payment", "under_review", "approved", "rejected", "cancelled"] },
         "paymentMethod": { "type": "string", "maxLength": 100 },
-        "paymentProofUrl": { "type": "string", "maxLength": 2000 },
+        "paymentProofUrl": { "type": "string", "maxLength": 700000 },
         "transactionId": { "type": "string", "maxLength": 100 },
+        "submittedAt": { "type": "string", "maxLength": 64 },
+        "reviewedBy": { "type": "string", "maxLength": 150 },
+        "reviewedAt": { "type": "string", "maxLength": 64 },
         "rejectReason": { "type": "string", "maxLength": 500 },
-        "createdAt": { "type": "string" }
+        "createdAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["orderNumber", "userId", "total", "status", "paymentMethod"]
+      "required": ["id", "orderNumber", "userId", "userName", "userEmail", "total", "currency", "status", "paymentMethod", "createdAt"]
     },
     "Enrollment": {
       "title": "Enrollment",
       "description": "Course enrollment record for a student",
       "type": "object",
       "properties": {
+        "id": { "type": "string", "maxLength": 128 },
         "userId": { "type": "string", "maxLength": 128 },
         "courseId": { "type": "string", "maxLength": 128 },
         "orderId": { "type": "string", "maxLength": 50 },
         "progress": { "type": "number" },
+        "enrolledAt": { "type": "string", "maxLength": 64 },
+        "lastAccessedAt": { "type": "string", "maxLength": 64 },
         "certificateIssued": { "type": "boolean" },
-        "certificateId": { "type": "string", "maxLength": 100 }
+        "certificateId": { "type": "string", "maxLength": 100 },
+        "certificateIssuedAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["userId", "courseId", "progress"]
+      "required": ["id", "userId", "courseId", "orderId", "progress", "enrolledAt", "lastAccessedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Discount voucher managed by admins",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "code": { "type": "string", "maxLength": 40 },
+        "type": { "type": "string", "enum": ["percent", "fixed"] },
+        "value": { "type": "number" },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "usageLimit": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "code", "type", "value", "expiresAt", "usageLimit", "usedCount", "active"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Student review moderated by admins",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userAvatar": { "type": "string", "maxLength": 500 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "approved": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "courseId", "userId", "userName", "rating", "comment", "approved", "createdAt"]
+    },
+    "NewsUpdate": {
+      "title": "NewsUpdate",
+      "description": "Admin announcements and latest news displayed at the top of the customer panel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 600 },
+        "badge": { "type": "string", "maxLength": 40 },
+        "linkLabel": { "type": "string", "maxLength": 60 },
+        "linkUrl": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "createdBy": { "type": "string", "maxLength": 150 }
+      },
+      "required": ["id", "title", "message", "badge", "active", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global academy branding, bank accounts, WhatsApp, footer & custom links",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "maxLength": 80 },
+        "supportEmail": { "type": "string", "maxLength": 150 },
+        "supportPhone": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "whatsappMessage": { "type": "string", "maxLength": 500 },
+        "heroHeadline": { "type": "string", "maxLength": 300 },
+        "heroSubheadline": { "type": "string", "maxLength": 600 },
+        "footerDescription": { "type": "string", "maxLength": 800 },
+        "twitterUrl": { "type": "string", "maxLength": 300 },
+        "linkedinUrl": { "type": "string", "maxLength": 300 },
+        "githubUrl": { "type": "string", "maxLength": 300 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "copyrightText": { "type": "string", "maxLength": 200 },
+        "paymentAssurance1": { "type": "string", "maxLength": 120 },
+        "paymentAssurance2": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["siteName", "supportEmail", "whatsappNumber"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Administrative action audit history",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 150 },
+        "adminName": { "type": "string", "maxLength": 100 },
+        "action": { "type": "string", "maxLength": 120 },
+        "target": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "adminEmail", "adminName", "action", "target", "createdAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Core team member displayed in Meet the Core Team Behind SkillSwap",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "roleTitle": { "type": "string", "maxLength": 120 },
+        "specialty": { "type": "string", "maxLength": 120 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "email": { "type": "string", "maxLength": 150 },
+        "avatar": { "type": "string", "maxLength": 500000 },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "name", "roleTitle", "avatar", "order", "active", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -96,6 +223,30 @@
     "/enrollments/{enrollmentId}": {
       "schema": { "$ref": "#/entities/Enrollment" },
       "description": "Student course access and progress records"
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Active discount vouchers"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Verified student reviews"
+    },
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsUpdate" },
+      "description": "Latest news updates shown at the top of the customer panel"
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global platform configuration, bank accounts, footer and custom links"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Admin security audit logs"
+    },
+    "/team/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Admin-managed core team members for Customer Panel"
     }
   }
 }

@@ -145,7 +145,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
           <div className="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 text-violet-800 dark:text-violet-300 text-xs flex items-center gap-2">
             <CheckCircle className="w-4 h-4 shrink-0 text-violet-600" />
             <span>
-              This is a computer-generated tax receipt from Lumina Academy for manual bank transfer enrollment.
+              This is a computer-generated tax receipt from {siteSettings.siteName || 'SkillSwap'} for manual bank transfer enrollment.
             </span>
           </div>
         </div>

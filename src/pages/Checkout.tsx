@@ -1,19 +1,16 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { compressReceiptFile } from '../utils/imageCompressor';
 import {
   ShieldCheck,
   Copy,
   Check,
   UploadCloud,
   FileCheck,
-  AlertCircle,
-  Building,
-  Smartphone,
-  CreditCard,
   ArrowRight,
   Clock,
-  Sparkles,
+  Lock,
 } from 'lucide-react';
 import { Order } from '../types';
 
@@ -26,14 +23,12 @@ export const Checkout: React.FC = () => {
     appliedCoupon,
     formatPrice,
     currentUser,
-    loginAsStudent,
+    loginWithGoogle,
     siteSettings,
     createOrder,
     submitPaymentProof,
     showToast,
   } = useApp();
-
-  const navigate = useNavigate();
 
   // Active payment method selection
   const enabledBankAccounts = siteSettings.bankAccounts.filter((b) => b.enabled);
@@ -48,15 +43,25 @@ export const Checkout: React.FC = () => {
   const [activeCreatedOrder, setActiveCreatedOrder] = useState<Order | null>(null);
   const [transactionId, setTransactionId] = useState('');
   const [receiptImage, setReceiptImage] = useState<string | null>(null);
+  const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
 
-  // Fallback demo student name/email
-  const [studentName, setStudentName] = useState(currentUser?.name || 'Aisha Tariq');
-  const [studentEmail, setStudentEmail] = useState(currentUser?.email || 'aisha.tariq@gmail.com');
-  const [studentPhone, setStudentPhone] = useState(currentUser?.phone || '+92 321 4455667');
+  // Customer info initialized strictly from authenticated user
+  const [studentName, setStudentName] = useState(currentUser?.name || '');
+  const [studentEmail, setStudentEmail] = useState(currentUser?.email || '');
+  const [studentPhone, setStudentPhone] = useState(currentUser?.phone || '');
 
-  const selectedAccount = enabledBankAccounts.find((b) => b.id === selectedMethodId) || enabledBankAccounts[0];
+  useEffect(() => {
+    if (currentUser) {
+      setStudentName((prev) => prev || currentUser.name || '');
+      setStudentEmail((prev) => prev || currentUser.email || '');
+      setStudentPhone((prev) => prev || currentUser.phone || '');
+    }
+  }, [currentUser]);
+
+  const selectedAccount =
+    enabledBankAccounts.find((b) => b.id === selectedMethodId) || enabledBankAccounts[0];
 
   const handleCopy = (text: string, fieldName: string) => {
     navigator.clipboard.writeText(text);
@@ -65,45 +70,52 @@ export const Checkout: React.FC = () => {
     setTimeout(() => setCopiedField(null), 2500);
   };
 
-  const handleCreateOrder = () => {
+  const handleCreateOrder = async () => {
     if (!currentUser) {
-      loginAsStudent();
+      showToast('Please sign in first to generate an official order.', 'error');
+      return;
     }
-    const order = createOrder(selectedAccount?.method || 'Bank Transfer');
-    if (order) {
-      setActiveCreatedOrder(order);
-      showToast(`Order #${order.orderNumber} created! Please transfer fee and upload screenshot.`, 'info');
+    if (!studentName.trim() || !studentEmail.trim()) {
+      showToast('Please enter your full name and email address.', 'error');
+      return;
+    }
+    setIsCreatingOrder(true);
+    try {
+      const order = await createOrder(selectedAccount?.method || 'Bank Transfer', {
+        name: studentName.trim(),
+        email: studentEmail.trim(),
+        phone: studentPhone.trim(),
+      });
+      if (order) {
+        setActiveCreatedOrder(order);
+        showToast(
+          `Order #${order.orderNumber} created! Please transfer fee and upload screenshot.`,
+          'info'
+        );
+      }
+    } finally {
+      setIsCreatingOrder(false);
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('File size exceeds 5MB limit. Please upload a smaller image/PDF.', 'error');
-      return;
+    try {
+      const compressed = await compressReceiptFile(file);
+      setReceiptImage(compressed);
+      showToast('Payment slip attached cleanly.', 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to attach file.', 'error');
     }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setReceiptImage(reader.result as string);
-    };
-    reader.readAsDataURL(file);
   };
 
-  const handleUseDemoReceipt = () => {
-    // High-quality mock bank slip
-    setReceiptImage('https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80');
-    setTransactionId(`TXN-${Math.floor(1000000000 + Math.random() * 9000000000)}`);
-    showToast('Loaded demo verified bank receipt and TID!', 'info');
-  };
-
-  const handleSubmitProof = (e: React.FormEvent) => {
+  const handleSubmitProof = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeCreatedOrder) return;
     if (!receiptImage) {
-      showToast('Please upload your payment screenshot/slip.', 'error');
+      showToast('Please upload your payment screenshot or receipt.', 'error');
       return;
     }
     if (!transactionId.trim()) {
@@ -112,11 +124,12 @@ export const Checkout: React.FC = () => {
     }
 
     setIsUploading(true);
-    setTimeout(() => {
-      submitPaymentProof(activeCreatedOrder.id, receiptImage, transactionId.trim());
-      setIsUploading(false);
+    try {
+      await submitPaymentProof(activeCreatedOrder.id, receiptImage, transactionId.trim());
       setIsSubmitted(true);
-    }, 600);
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   if (cart.length === 0 && !activeCreatedOrder && !isSubmitted) {
@@ -124,7 +137,10 @@ export const Checkout: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-4">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white">No Items to Checkout</h2>
         <p className="text-sm text-slate-500">Your cart is empty. Please select a course to enroll.</p>
-        <Link to="/courses" className="px-5 py-2.5 rounded-full bg-violet-600 text-white text-xs font-semibold inline-block">
+        <Link
+          to="/courses"
+          className="px-5 py-2.5 rounded-full bg-violet-600 text-white text-xs font-semibold inline-block"
+        >
           Explore Courses
         </Link>
       </div>
@@ -135,7 +151,7 @@ export const Checkout: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
       {/* Page Title */}
       <div className="pb-4 border-b border-slate-200/80 dark:border-white/10">
-        <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           Secure Enrollment Checkout
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -145,7 +161,7 @@ export const Checkout: React.FC = () => {
 
       {isSubmitted ? (
         /* Order Submitted Success View */
-        <div className="max-w-2xl mx-auto p-8 sm:p-12 rounded-3xl glass-panel border border-emerald-500/30 text-center space-y-6 shadow-2xl animate-in fade-in">
+        <div className="max-w-2xl mx-auto p-6 sm:p-12 rounded-3xl glass-panel border border-emerald-500/30 text-center space-y-6 shadow-2xl animate-in fade-in">
           <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto ring-8 ring-emerald-500/10">
             <Check className="w-8 h-8" />
           </div>
@@ -158,18 +174,22 @@ export const Checkout: React.FC = () => {
               Order #{activeCreatedOrder?.orderNumber} Received!
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
-              Your payment receipt and Transaction ID ({transactionId}) have been dispatched to our 6-member admin verification desk.
+              Your payment receipt and Transaction ID ({transactionId}) have been dispatched to our verification desk in real time.
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 text-xs text-left space-y-2">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Student Account:</span>
-              <span className="font-semibold text-slate-900 dark:text-white">{studentName} ({studentEmail})</span>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">Customer Account:</span>
+              <span className="font-semibold text-slate-900 dark:text-white text-right break-all">
+                {studentName} ({studentEmail})
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Total Transferred:</span>
-              <span className="font-bold text-slate-900 dark:text-white">{formatPrice(activeCreatedOrder?.total || cartTotal)}</span>
+              <span className="font-bold text-slate-900 dark:text-white">
+                {formatPrice(activeCreatedOrder?.total || cartTotal)}
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Selected Method:</span>
@@ -186,40 +206,51 @@ export const Checkout: React.FC = () => {
               to="/account?tab=orders"
               className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md transition-all flex items-center justify-center gap-2"
             >
-              <span>Track Orders in Account</span>
+              <span>Track Orders in Customer Portal</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
-
             <Link
-              to="/admin"
-              className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-md transition-all flex items-center justify-center gap-1.5"
+              to="/courses"
+              className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition-all"
             >
-              <ShieldCheck className="w-4 h-4" />
-              <span>Review as Admin in Panel</span>
+              Browse More Courses
             </Link>
           </div>
         </div>
       ) : (
         /* Main 2-Column Checkout Layout */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* Left Column: Account Details & Proof Upload */}
           <div className="lg:col-span-7 space-y-8">
-            {/* Step 1: Student Information */}
-            <div className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-4">
-              <div className="flex items-center justify-between">
+            {/* Step 1: Customer Information */}
+            <div className="p-5 sm:p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-violet-600 text-white text-xs flex items-center justify-center font-bold">1</span>
-                  <span>Student & Enrollment Information</span>
+                  <span className="w-6 h-6 rounded-full bg-violet-600 text-white text-xs flex items-center justify-center font-bold">
+                    1
+                  </span>
+                  <span>Customer & Enrollment Information</span>
                 </h3>
                 {!currentUser && (
                   <button
-                    onClick={loginAsStudent}
-                    className="text-xs text-violet-600 dark:text-violet-400 font-semibold hover:underline"
+                    type="button"
+                    onClick={() => loginWithGoogle()}
+                    className="px-3.5 py-1.5 rounded-full bg-violet-600 text-white text-xs font-bold hover:bg-violet-700 transition-colors flex items-center gap-1.5"
                   >
-                    Quick fill as Aisha (Student)
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Sign In with Google</span>
                   </button>
                 )}
               </div>
+
+              {!currentUser && (
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span>Please sign in to tie your enrollment and official receipt to your account.</span>
+                  <Link to="/account" className="font-bold underline shrink-0">
+                    Sign In / Register &rarr;
+                  </Link>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
@@ -228,6 +259,7 @@ export const Checkout: React.FC = () => {
                     type="text"
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
+                    placeholder="Enter your full name"
                     className="w-full p-2.5 rounded-xl bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white"
                   />
                 </div>
@@ -237,6 +269,7 @@ export const Checkout: React.FC = () => {
                     type="email"
                     value={studentEmail}
                     onChange={(e) => setStudentEmail(e.target.value)}
+                    placeholder="you@example.com"
                     className="w-full p-2.5 rounded-xl bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white"
                   />
                 </div>
@@ -246,6 +279,7 @@ export const Checkout: React.FC = () => {
                     type="text"
                     value={studentPhone}
                     onChange={(e) => setStudentPhone(e.target.value)}
+                    placeholder="+92 3XX XXXXXXX"
                     className="w-full p-2.5 rounded-xl bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white"
                   />
                 </div>
@@ -299,15 +333,15 @@ export const Checkout: React.FC = () => {
                   </div>
 
                   {/* Account Title */}
-                  <div className="flex items-center justify-between">
-                    <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
                       <div className="text-[10px] uppercase text-slate-400 font-bold">Account Title</div>
-                      <div className="font-semibold text-slate-900 dark:text-white text-sm">{selectedAccount.accountTitle}</div>
+                      <div className="font-semibold text-slate-900 dark:text-white text-sm break-words">{selectedAccount.accountTitle}</div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleCopy(selectedAccount.accountTitle, 'Account Title')}
-                      className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white text-slate-700 dark:text-slate-300 flex items-center gap-1 transition-colors"
+                      className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white text-slate-700 dark:text-slate-300 flex items-center gap-1 transition-colors shrink-0"
                     >
                       {copiedField === 'Account Title' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>Copy Title</span>
@@ -315,15 +349,15 @@ export const Checkout: React.FC = () => {
                   </div>
 
                   {/* Account Number */}
-                  <div className="flex items-center justify-between">
-                    <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
                       <div className="text-[10px] uppercase text-slate-400 font-bold">Account / Wallet Number</div>
-                      <div className="font-mono font-bold text-slate-900 dark:text-white text-sm">{selectedAccount.accountNumber}</div>
+                      <div className="font-mono font-bold text-slate-900 dark:text-white text-sm break-all">{selectedAccount.accountNumber}</div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleCopy(selectedAccount.accountNumber.replace(/\s+/g, ''), 'Account Number')}
-                      className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white text-slate-700 dark:text-slate-300 flex items-center gap-1 transition-colors"
+                      className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white text-slate-700 dark:text-slate-300 flex items-center gap-1 transition-colors shrink-0"
                     >
                       {copiedField === 'Account Number' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>Copy Number</span>
@@ -332,15 +366,15 @@ export const Checkout: React.FC = () => {
 
                   {/* IBAN (if available) */}
                   {selectedAccount.iban && (
-                    <div className="flex items-center justify-between">
-                      <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
                         <div className="text-[10px] uppercase text-slate-400 font-bold">IBAN (1-Link IBFT)</div>
-                        <div className="font-mono font-bold text-slate-900 dark:text-white text-xs">{selectedAccount.iban}</div>
+                        <div className="font-mono font-bold text-slate-900 dark:text-white text-xs break-all">{selectedAccount.iban}</div>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleCopy(selectedAccount.iban || '', 'IBAN')}
-                        className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white text-slate-700 dark:text-slate-300 flex items-center gap-1 transition-colors"
+                        className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-violet-600 hover:text-white text-slate-700 dark:text-slate-300 flex items-center gap-1 transition-colors shrink-0"
                       >
                         {copiedField === 'IBAN' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                         <span>Copy IBAN</span>
@@ -372,10 +406,16 @@ export const Checkout: React.FC = () => {
                     Click below to lock in your coupon discounts and generate an official order number for this transfer.
                   </p>
                   <button
+                    type="button"
                     onClick={handleCreateOrder}
-                    className="px-6 py-3 rounded-full text-xs font-bold bg-[#6750A4] hover:bg-violet-700 dark:bg-[#D0BCFF] dark:text-[#381E72] dark:hover:bg-violet-200 text-white shadow-md transition-all hover:scale-105"
+                    disabled={isCreatingOrder || !currentUser}
+                    className="px-6 py-3 rounded-full text-xs font-bold bg-[#6750A4] hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-[#D0BCFF] dark:text-[#381E72] dark:hover:bg-violet-200 text-white shadow-md transition-all hover:scale-105"
                   >
-                    Generate Order (#{formatPrice(cartTotal)})
+                    {isCreatingOrder
+                      ? 'Creating Order...'
+                      : !currentUser
+                      ? 'Sign In Above to Generate Order'
+                      : `Generate Order (#${formatPrice(cartTotal)})`}
                   </button>
                 </div>
               ) : (
@@ -407,15 +447,8 @@ export const Checkout: React.FC = () => {
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="text-slate-600 dark:text-slate-300 font-bold">
-                        Upload Screenshot or Receipt (JPG, PNG, PDF up to 5MB) *
+                        Upload Screenshot or Receipt (JPG, PNG, WEBP up to 5MB) *
                       </label>
-                      <button
-                        type="button"
-                        onClick={handleUseDemoReceipt}
-                        className="text-[11px] text-violet-600 dark:text-violet-400 hover:underline font-bold flex items-center gap-1"
-                      >
-                        <Sparkles className="w-3 h-3" /> Auto-fill Demo Receipt
-                      </button>
                     </div>
 
                     <div className="border-2 border-dashed border-slate-300 dark:border-white/20 rounded-2xl p-6 text-center hover:border-violet-500 transition-colors bg-white dark:bg-black/20">
