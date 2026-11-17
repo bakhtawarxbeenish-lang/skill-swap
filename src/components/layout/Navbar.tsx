@@ -227,15 +227,7 @@ export const Navbar: React.FC = () => {
 
             {/* Right Action Bar */}
             <div className="flex items-center gap-1.5 sm:gap-3">
-              {/* Currency Toggle */}
-              <button
-                type="button"
-                onClick={toggleCurrency}
-                className="hidden sm:inline-flex px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                title="Toggle Currency (PKR / USD)"
-              >
-                {currency}
-              </button>
+
 
               {/* Working Dark / Light Mode Button */}
               <button
@@ -436,16 +428,7 @@ export const Navbar: React.FC = () => {
                 </button>
               </div>
 
-              <div className="flex items-center justify-between px-4 py-1.5">
-                <span className="text-xs text-slate-500 font-medium">Currency</span>
-                <button
-                  type="button"
-                  onClick={toggleCurrency}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200"
-                >
-                  {currency}
-                </button>
-              </div>
+
 
               {!currentUser ? (
                 <div className="pt-2 px-4">

@@ -11,6 +11,7 @@ import {
 } from '../types';
 
 export const AUTHORIZED_ADMIN_EMAILS = [
+  'adminskillswap@gmail.com',
   'adminakillawap@gmail.com',
   'adminakillswap@gmail.com',
   'bakhtawarxbeenish@gmail.com',
