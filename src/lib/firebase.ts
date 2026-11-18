@@ -75,12 +75,12 @@ try {
   const useNamedDatabase = Boolean(resolvedDatabaseId && resolvedDatabaseId !== '(default)');
   try {
     dbInstance = useNamedDatabase
-      ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, resolvedDatabaseId)
-      : initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-  } catch {
-    dbInstance = useNamedDatabase
       ? getFirestore(app, resolvedDatabaseId)
       : getFirestore(app);
+  } catch {
+    dbInstance = useNamedDatabase
+      ? initializeFirestore(app, {}, resolvedDatabaseId)
+      : initializeFirestore(app, {});
   }
 } catch (error) {
   console.error('Firebase initialization error:', error);
@@ -130,7 +130,13 @@ export async function testConnection(): Promise<boolean> {
   }
 }
 
-void testConnection();
+if (typeof window !== 'undefined') {
+  if ('requestIdleCallback' in window) {
+    (window as any).requestIdleCallback(() => void testConnection());
+  } else {
+    setTimeout(() => void testConnection(), 2000);
+  }
+}
 
 export {
   signInWithPopup,

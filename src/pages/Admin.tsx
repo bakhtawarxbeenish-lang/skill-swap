@@ -6,6 +6,7 @@ import { parseVideoSource } from '../utils/videoUrlParser';
 import { compressAvatarFile } from '../utils/imageCompressor';
 import { SmartVideoPlayer } from '../components/video/SmartVideoPlayer';
 import { AnimatedDotsMenuIcon } from '../components/ui/AnimatedDotsMenuIcon';
+import { BrandLogo } from '../components/ui/BrandLogo';
 import {
   LayoutDashboard,
   ShoppingBag,
@@ -26,7 +27,6 @@ import {
   TrendingUp,
   AlertTriangle,
   Layers,
-  Lock,
   KeyRound,
   LogOut,
   Megaphone,
@@ -285,9 +285,7 @@ export const Admin: React.FC = () => {
     return (
       <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 glass-panel border border-violet-500/30 shadow-2xl space-y-6 text-center">
-          <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-violet-600 to-indigo-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-violet-600/30 ring-8 ring-violet-500/10">
-            <Lock className="w-8 h-8" />
-          </div>
+          <BrandLogo size="xl" className="mx-auto ring-8 ring-teal-500/10" />
 
           <div className="space-y-1">
             <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
@@ -589,6 +587,7 @@ export const Admin: React.FC = () => {
           >
             <AnimatedDotsMenuIcon isOpen={mobileSidebarOpen} />
           </button>
+          <BrandLogo size="sm" />
           <div className="min-w-0">
             <div className="text-sm font-black text-slate-900 dark:text-white truncate">
               SkillSwap Admin Control
@@ -614,11 +613,7 @@ export const Admin: React.FC = () => {
           <div className="rounded-3xl glass-panel border border-violet-500/20 shadow-xl p-4 space-y-5">
             {/* Admin Identity Block */}
             <div className="flex items-center gap-3 pb-4 border-b border-slate-200/80 dark:border-white/10">
-              <img
-                src={currentUser?.photoURL || ''}
-                alt={currentUser?.name || 'Admin'}
-                className="w-11 h-11 rounded-full object-cover ring-2 ring-amber-400 shrink-0"
-              />
+              <BrandLogo size="md" />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm font-black text-slate-900 dark:text-white truncate">

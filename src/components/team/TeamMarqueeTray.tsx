@@ -25,6 +25,8 @@ export const TeamMarqueeTray: React.FC = () => {
             <img
               src={m.avatar}
               alt={m.name}
+              loading="lazy"
+              decoding="async"
               className="w-14 h-14 rounded-2xl object-cover ring-2 ring-violet-500/25 shrink-0 group-hover:scale-105 transition-transform"
             />
             <div className="min-w-0 space-y-1">

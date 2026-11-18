@@ -2,8 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { filterCustomLinks } from '../../utils/platformLogic';
+import { BrandLogo } from '../ui/BrandLogo';
 import {
-  GraduationCap,
   Mail,
   Phone,
   MessageCircle,
@@ -35,10 +35,8 @@ export const Footer: React.FC = () => {
         <div className="relative grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10">
           {/* Col 1: Brand & Intro */}
           <div className="lg:col-span-2 space-y-4">
-            <Link to="/" className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#6750A4] to-violet-400 flex items-center justify-center text-white shadow-md">
-                <GraduationCap className="w-5 h-5" />
-              </div>
+            <Link to="/" className="flex items-center gap-2.5 group w-fit">
+              <BrandLogo size="md" className="group-hover:scale-105 transition-transform" />
               <span className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                 Skill<span className="text-violet-600 dark:text-violet-400">Swap</span>
               </span>

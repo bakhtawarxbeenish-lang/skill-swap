@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { TeamMarqueeTray } from '../components/team/TeamMarqueeTray';
 import {
-  GraduationCap,
   Award,
   Users,
   ShieldCheck,

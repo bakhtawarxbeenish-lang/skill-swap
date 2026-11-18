@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { isAuthorizedAdminEmail } from '../../utils/platformLogic';
 import { AnimatedDotsMenuIcon } from '../ui/AnimatedDotsMenuIcon';
+import { BrandLogo } from '../ui/BrandLogo';
 import {
-  GraduationCap,
   ShoppingCart,
   Moon,
   Sun,
@@ -146,9 +146,7 @@ export const Navbar: React.FC = () => {
           <div className="flex items-center justify-between gap-3 sm:gap-4">
             {/* SkillSwap Brand Logo */}
             <Link to="/" className="flex items-center gap-2.5 group shrink-0">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-violet-600 via-indigo-600 to-purple-500 flex items-center justify-center text-white shadow-md shadow-violet-500/25 group-hover:scale-105 transition-transform">
-                <GraduationCap className="w-5 h-5" />
-              </div>
+              <BrandLogo size="md" className="group-hover:scale-105 transition-transform" />
               <div className="flex flex-col">
                 <span className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center">
                   Skill<span className="text-violet-600 dark:text-violet-400">Swap</span>
@@ -299,6 +297,8 @@ export const Navbar: React.FC = () => {
                     <img
                       src={currentUser.photoURL}
                       alt={currentUser.name}
+                      loading="lazy"
+                      decoding="async"
                       className="w-7 h-7 rounded-full object-cover ring-2 ring-violet-500/30"
                     />
                     <ChevronDown className="w-3 h-3 text-slate-400 mr-1" />
@@ -394,6 +394,8 @@ export const Navbar: React.FC = () => {
                   <img
                     src={currentUser.photoURL}
                     alt={currentUser.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-9 h-9 rounded-full object-cover shrink-0"
                   />
                   <div className="min-w-0">
@@ -477,10 +479,8 @@ export const Navbar: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in">
           <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center">
-                  <GraduationCap className="w-4 h-4" />
-                </div>
+              <div className="flex items-center gap-2.5">
+                <BrandLogo size="sm" />
                 <span className="font-extrabold text-base text-slate-900 dark:text-white">
                   SkillSwap Account Gateway
                 </span>

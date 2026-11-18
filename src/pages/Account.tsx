@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { InvoiceModal } from '../components/orders/InvoiceModal';
 import { CertificateModal } from '../components/certificates/CertificateModal';
+import { BrandLogo } from '../components/ui/BrandLogo';
 import { Order, Course } from '../types';
 
 export const Account: React.FC = () => {
@@ -113,9 +114,7 @@ export const Account: React.FC = () => {
     return (
       <div className="max-w-md mx-auto px-4 py-14 space-y-6">
         <div className="rounded-3xl p-6 sm:p-8 glass-panel border border-slate-200/80 dark:border-white/10 shadow-2xl text-center space-y-5">
-          <div className="w-14 h-14 rounded-2xl bg-violet-600/10 text-violet-600 dark:text-violet-400 flex items-center justify-center mx-auto">
-            <Lock className="w-7 h-7" />
-          </div>
+          <BrandLogo size="lg" className="mx-auto" />
 
           <div className="space-y-1">
             <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
