@@ -243,6 +243,7 @@ export interface SiteSettings {
   paymentAssurance2?: string;
   customLinks?: CustomLink[];
   revenueSharePercent?: number; // Admin share percentage (10% to 15%, default 12)
+  instructorsSeeded?: boolean; // Marks whether starter instructors have been seeded into Firestore
 }
 
 export interface AuditLog {

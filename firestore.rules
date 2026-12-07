@@ -208,7 +208,7 @@ service cloud.firestore {
           'bankAccounts', 'heroHeadline', 'heroSubheadline', 'footerDescription',
           'twitterUrl', 'linkedinUrl', 'githubUrl', 'youtubeUrl', 'instagramUrl',
           'copyrightText', 'paymentAssurance1', 'paymentAssurance2', 'customLinks',
-          'revenueSharePercent'
+          'revenueSharePercent', 'instructorsSeeded'
         ]) &&
         data.siteName is string && data.siteName.size() <= 80 &&
         data.supportEmail is string && data.supportEmail.size() <= 150 &&
@@ -228,7 +228,8 @@ service cloud.firestore {
         (!('paymentAssurance2' in data) || (data.paymentAssurance2 is string && data.paymentAssurance2.size() <= 120)) &&
         (!('bankAccounts' in data) || (data.bankAccounts is list && data.bankAccounts.size() <= 20)) &&
         (!('customLinks' in data) || (data.customLinks is list && data.customLinks.size() <= 30)) &&
-        (!('revenueSharePercent' in data) || (data.revenueSharePercent is number && data.revenueSharePercent >= 10 && data.revenueSharePercent <= 15));
+        (!('revenueSharePercent' in data) || (data.revenueSharePercent is number && data.revenueSharePercent >= 10 && data.revenueSharePercent <= 15)) &&
+        (!('instructorsSeeded' in data) || data.instructorsSeeded is bool);
     }
 
     function isValidSkill(data) {

@@ -17,6 +17,7 @@ import {
   sanitizeProposalPayload,
   sanitizePublicInstructorPayload,
   mergePublicInstructors,
+  resolveInstructorsDirectory,
   getInstructorOfferings,
   resolveFirebaseRuntimeConfig,
   isFirestoreOfflineError,
@@ -529,5 +530,83 @@ test('getInstructorOfferings matches published courses and active workshops for 
   assert.deepEqual(offerings.courses.map((c) => c.id), ['c1']);
   assert.deepEqual(offerings.workshops.map((w) => w.id), ['ws_1']);
 });
+
+test('resolveInstructorsDirectory respects deletions once seeded and reveals hidden docs only to admins', () => {
+  const seeds = [
+    {
+      id: 'inst_1',
+      name: 'Dr. Shahmeer Ahmed',
+      title: 'Principal Engineer',
+      avatar: 'https://example.com/1.jpg',
+      bio: 'Bio 1',
+      approved: true,
+      rating: 4.9,
+      studentsCount: 420,
+      coursesCount: 1,
+    },
+    {
+      id: 'inst_2',
+      name: 'Amina Khurram',
+      title: 'Staff Designer',
+      avatar: 'https://example.com/2.jpg',
+      bio: 'Bio 2',
+      approved: true,
+      rating: 4.95,
+      studentsCount: 310,
+      coursesCount: 1,
+    },
+  ];
+
+  // 1. Before initial seeding -> fallback shows seeded instructors
+  const preSeedPublic = resolveInstructorsDirectory({
+    initialInstructors: seeds,
+    firestoreDocs: [],
+    instructorsSeeded: false,
+    includeUnapproved: false,
+  });
+  assert.deepEqual(preSeedPublic.map((i) => i.id), ['inst_2', 'inst_1']);
+
+  // 2. After seeding, admin deleted inst_1 and hid inst_2
+  const postDeleteFirestore = [
+    { ...seeds[1], approved: false },
+    {
+      id: 'inst_custom',
+      name: 'Bilal Tariq',
+      title: 'Cloud Mentor',
+      avatar: 'https://example.com/3.jpg',
+      bio: 'Bio 3',
+      approved: true,
+      rating: 5,
+      studentsCount: 0,
+      coursesCount: 0,
+    },
+  ];
+
+  const publicAfterDelete = resolveInstructorsDirectory({
+    initialInstructors: seeds,
+    firestoreDocs: postDeleteFirestore,
+    instructorsSeeded: true,
+    includeUnapproved: false,
+  });
+  assert.deepEqual(publicAfterDelete.map((i) => i.id), ['inst_custom']);
+
+  const adminView = resolveInstructorsDirectory({
+    initialInstructors: seeds,
+    firestoreDocs: postDeleteFirestore,
+    instructorsSeeded: true,
+    includeUnapproved: true,
+  });
+  assert.deepEqual(adminView.map((i) => i.id), ['inst_2', 'inst_custom']);
+
+  // 3. After seeding, even if admin deletes ALL instructors, empty array is returned (no phantom resurrection)
+  const emptyAfterFullDelete = resolveInstructorsDirectory({
+    initialInstructors: seeds,
+    firestoreDocs: [],
+    instructorsSeeded: true,
+    includeUnapproved: true,
+  });
+  assert.deepEqual(emptyAfterFullDelete, []);
+});
+
 
 

@@ -45,6 +45,8 @@ import {
   Percent,
   CheckCircle2,
   FileCheck,
+  GraduationCap,
+  RotateCcw,
 } from 'lucide-react';
 import { Order, NewsUpdate, CustomLink, AdminProfile, Skill, Workshop } from '../types';
 
@@ -58,6 +60,10 @@ export const Admin: React.FC = () => {
     orders,
     courses,
     instructors,
+    adminInstructors,
+    addInstructor,
+    updateInstructor,
+    deleteInstructor,
     categories,
     studentsList,
     enrollments,
@@ -116,6 +122,7 @@ export const Admin: React.FC = () => {
     revenueSharePercent,
     updateRevenueSharePercent,
     calculateSplit,
+    resetToFreshHandoverState,
     showToast,
   } = useApp();
 
@@ -131,6 +138,7 @@ export const Admin: React.FC = () => {
     | 'proposals'
     | 'courses'
     | 'curriculum'
+    | 'instructors_manage'
     | 'services_manage'
     | 'customers'
     | 'coupons'
@@ -288,6 +296,28 @@ export const Admin: React.FC = () => {
   const [wsTopics, setWsTopics] = useState('');
   const [wsStatus, setWsStatus] = useState<'upcoming' | 'completed' | 'cancelled'>('upcoming');
   const [wsIsPlaceholder, setWsIsPlaceholder] = useState(false);
+
+  // Admin Instructors Directory Management State (seeded + custom + registered)
+  const [instructorSearch, setInstructorSearch] = useState('');
+  const [showInstructorModal, setShowInstructorModal] = useState(false);
+  const [editingInstructorId, setEditingInstructorId] = useState<string | null>(null);
+  const [instName, setInstName] = useState('');
+  const [instTitle, setInstTitle] = useState('');
+  const [instBio, setInstBio] = useState('');
+  const [instAvatar, setInstAvatar] = useState(
+    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80'
+  );
+  const [instSkillsInput, setInstSkillsInput] = useState('');
+  const [instSubjectsInput, setInstSubjectsInput] = useState('');
+  const [instExpYears, setInstExpYears] = useState<number>(3);
+  const [instRating, setInstRating] = useState<number>(4.9);
+  const [instStudentsCount, setInstStudentsCount] = useState<number>(0);
+  const [instApproved, setInstApproved] = useState<boolean>(true);
+  const [confirmDeleteInstructorId, setConfirmDeleteInstructorId] = useState<string | null>(null);
+
+  // Fresh Handover Reset Confirmation Modal State
+  const [showHandoverResetModal, setShowHandoverResetModal] = useState(false);
+  const [isResettingHandover, setIsResettingHandover] = useState(false);
 
   useEffect(() => {
     setDraftSharePercent(revenueSharePercent);
@@ -605,6 +635,7 @@ export const Admin: React.FC = () => {
       items: [
         { id: 'courses', label: 'Courses & Media', icon: BookOpen },
         { id: 'curriculum', label: 'Curriculum & Videos', icon: Layers },
+        { id: 'instructors_manage', label: 'Instructors', icon: GraduationCap, badge: adminInstructors.length },
         { id: 'services_manage', label: 'Skills & Workshops', icon: Calendar, badge: skills.length + workshops.length },
       ],
     },
@@ -767,7 +798,7 @@ export const Admin: React.FC = () => {
         </aside>
 
         {/* MAIN RIGHT WORKSPACE */}
-        <main className="flex-1 min-w-0 space-y-8">
+        <section className="flex-1 min-w-0 space-y-8" aria-label="Admin workspace">
       {/* TAB 1: DASHBOARD */}
       {activeTab === 'dashboard' && (
         <div className="space-y-8">
@@ -886,6 +917,29 @@ export const Admin: React.FC = () => {
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Handover Starter State Quick Action */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-[#121B1A] border border-[#0F4C45]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#14B8A6]">
+                Handover &amp; Data Hygiene
+              </div>
+              <h3 className="text-base font-extrabold text-[#0F4C45] dark:text-[#FAF8F5]">
+                Prepare Fresh Handover Version
+              </h3>
+              <p className="text-xs text-[#1E282A]/75 dark:text-[#E7F3F0]/75">
+                Clear old dummy or test entries across courses, workshops, orders, and instructors — leaving only a minimal starter dataset ready for handover.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowHandoverResetModal(true)}
+              className="px-5 py-2.5 rounded-full text-xs font-bold bg-[#E7F3F0] hover:bg-[#0F4C45] text-[#0F4C45] hover:text-white border border-[#0F4C45]/20 flex items-center gap-2 shrink-0 transition-all"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reset to Fresh Handover Data</span>
+            </button>
           </div>
         </div>
       )}
@@ -1049,7 +1103,7 @@ export const Admin: React.FC = () => {
                 setCourseFormHighlights('Production-grade projects, Verifiable Certificate, Mentor Support');
                 setCourseFormRequirements('Basic computer familiarity');
                 setCourseFormStatus('published');
-                setCourseFormInstructor('inst_1');
+                setCourseFormInstructor(adminInstructors[0]?.id || instructors[0]?.id || 'inst_1');
                 setShowCourseModal(true);
               }}
               className="px-5 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md shadow-[#0F4C45]/25 flex items-center gap-1.5 self-start sm:self-auto transition-all"
@@ -2959,6 +3013,27 @@ export const Admin: React.FC = () => {
               </div>
             </form>
           </div>
+
+          {/* SECTION 3: FRESH HANDOVER DATA RESET */}
+          <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121B1A] border border-amber-500/30 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#0F4C45] dark:text-[#FAF8F5] flex items-center gap-2">
+                <RotateCcw className="w-5 h-5 text-amber-600" />
+                <span>Fresh Handover Version Reset</span>
+              </h2>
+              <p className="text-xs text-[#1E282A]/75 dark:text-[#E7F3F0]/75 leading-relaxed">
+                Removes bloated test/dummy records from courses, skills, workshops, orders, enrollments, reviews, news, and instructors, restoring only minimal starter items so you can cleanly demonstrate and hand over the platform. Authorized admin &amp; registered user logins stay untouched.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowHandoverResetModal(true)}
+              className="px-5 py-3 rounded-full text-xs font-extrabold bg-amber-600 hover:bg-amber-700 text-white shadow-md flex items-center gap-2 shrink-0 self-start sm:self-auto transition-all"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reset to Fresh Handover State</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -3556,6 +3631,227 @@ export const Admin: React.FC = () => {
         </div>
       )}
 
+      {/* TAB: INSTRUCTORS DIRECTORY CRUD (SEEDED + REGISTERED + CUSTOM) */}
+      {activeTab === 'instructors_manage' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-4">
+            <div>
+              <h2 className="text-2xl font-extrabold text-[#0F4C45] dark:text-[#FAF8F5] flex items-center gap-2">
+                <GraduationCap className="w-6 h-6 text-[#14B8A6]" />
+                <span>Instructors Directory ({adminInstructors.length})</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                All starter/seeded and registered instructors appear here. Add, edit, approve/hide, or delete profiles — changes sync live with the public Instructor page and Course dropdowns.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingInstructorId(null);
+                setInstName('');
+                setInstTitle('');
+                setInstBio('');
+                setInstAvatar(
+                  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80'
+                );
+                setInstSkillsInput('React, TypeScript, Web Engineering');
+                setInstSubjectsInput('Full-Stack Web Engineering');
+                setInstExpYears(3);
+                setInstRating(4.9);
+                setInstStudentsCount(0);
+                setInstApproved(true);
+                setShowInstructorModal(true);
+              }}
+              className="px-5 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md flex items-center gap-1.5 self-start sm:self-auto"
+            >
+              <Plus className="w-4 h-4" /> Add Instructor
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={instructorSearch}
+                onChange={(e) => setInstructorSearch(e.target.value)}
+                placeholder="Search instructors by name, role, or skill..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-full bg-white dark:bg-[#121B1A] border border-slate-200 dark:border-white/10 text-xs"
+              />
+            </div>
+          </div>
+
+          {(() => {
+            const q = instructorSearch.trim().toLowerCase();
+            const filteredInst = adminInstructors.filter((inst) => {
+              if (!q) return true;
+              return (
+                inst.name.toLowerCase().includes(q) ||
+                inst.title.toLowerCase().includes(q) ||
+                inst.bio.toLowerCase().includes(q) ||
+                (inst.skills || []).some((s) => s.toLowerCase().includes(q)) ||
+                (inst.teachingSubjects || []).some((s) => s.toLowerCase().includes(q))
+              );
+            });
+
+            if (filteredInst.length === 0) {
+              return (
+                <div className="p-10 rounded-3xl bg-[#E7F3F0]/50 dark:bg-[#121B1A] border border-dashed border-[#0F4C45]/20 text-center text-xs text-slate-500">
+                  No instructors found. Click &ldquo;+ Add Instructor&rdquo; to create a profile.
+                </div>
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredInst.map((inst) => {
+                  const assignedCourses = courses.filter(
+                    (c) => c.instructorId === inst.id || (inst.uid && c.instructorId === inst.uid)
+                  ).length;
+                  const assignedWorkshops = workshops.filter(
+                    (w) =>
+                      w.instructorId === inst.id ||
+                      (inst.uid && w.instructorId === inst.uid) ||
+                      (w.instructorName || '').toLowerCase().includes(inst.name.trim().toLowerCase())
+                  ).length;
+
+                  return (
+                    <div
+                      key={inst.id}
+                      className="p-5 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 flex flex-col justify-between gap-4 text-xs"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={inst.avatar}
+                              alt={inst.name}
+                              className="w-12 h-12 rounded-2xl object-cover border border-[#0F4C45]/20 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-extrabold text-sm text-[#0F4C45] dark:text-[#FAF8F5] truncate">
+                                {inst.name}
+                              </div>
+                              <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                                {inst.title}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5 justify-end shrink-0">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                inst.approved !== false
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                  : 'bg-amber-100 text-amber-800 border border-amber-300'
+                              }`}
+                            >
+                              {inst.approved !== false ? 'Approved Public' : 'Hidden'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                          {inst.bio}
+                        </p>
+
+                        {(inst.skills || []).length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {(inst.skills || []).slice(0, 5).map((sk) => (
+                              <span
+                                key={sk}
+                                className="px-2 py-0.5 rounded-full bg-white dark:bg-black/40 border border-[#0F4C45]/15 text-[10px] font-semibold text-[#0F4C45] dark:text-[#2DD4BF]"
+                              >
+                                {sk}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
+                          <span>Rating: {inst.rating.toFixed(1)}</span>
+                          <span>• {inst.experienceYears || 1}+ yrs exp</span>
+                          <span>• {assignedCourses} courses, {assignedWorkshops} workshops</span>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => updateInstructor(inst.id, { approved: inst.approved === false })}
+                          className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
+                            inst.approved !== false
+                              ? 'border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/20'
+                              : 'bg-[#0F4C45] text-white hover:bg-[#0A3732]'
+                          }`}
+                        >
+                          {inst.approved !== false ? 'Hide from Public' : 'Approve & Publish'}
+                        </button>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingInstructorId(inst.id);
+                              setInstName(inst.name);
+                              setInstTitle(inst.title);
+                              setInstBio(inst.bio);
+                              setInstAvatar(inst.avatar);
+                              setInstSkillsInput((inst.skills || []).join(', '));
+                              setInstSubjectsInput((inst.teachingSubjects || []).join(', '));
+                              setInstExpYears(inst.experienceYears || 1);
+                              setInstRating(inst.rating || 4.9);
+                              setInstStudentsCount(inst.studentsCount || 0);
+                              setInstApproved(inst.approved !== false);
+                              setShowInstructorModal(true);
+                            }}
+                            className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-black/40 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:border-[#0F4C45]/40 flex items-center gap-1"
+                          >
+                            <Edit className="w-3.5 h-3.5" /> Edit
+                          </button>
+
+                          {confirmDeleteInstructorId === inst.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await deleteInstructor(inst.id);
+                                  setConfirmDeleteInstructorId(null);
+                                }}
+                                className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-rose-600 text-white"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteInstructorId(null)}
+                                className="px-2 py-1.5 rounded-full text-[11px] text-slate-500"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteInstructorId(inst.id)}
+                              className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg"
+                              title={`Delete ${inst.name}`}
+                              aria-label={`Delete ${inst.name}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
       {/* TAB 10: AUDIT LOG */}
       {activeTab === 'audit' && (
         <div className="space-y-6">
@@ -3588,7 +3884,7 @@ export const Admin: React.FC = () => {
           </div>
         </div>
       )}
-        </main>
+        </section>
       </div>
 
       {/* Slip Modal */}
@@ -3951,7 +4247,7 @@ export const Admin: React.FC = () => {
                     onChange={(e) => setCourseFormInstructor(e.target.value)}
                     className="w-full p-2.5 rounded-xl border bg-white dark:bg-slate-800 border-slate-300 dark:border-white/10"
                   >
-                    {instructors.map((inst) => (
+                    {adminInstructors.map((inst) => (
                       <option key={inst.id} value={inst.id}>
                         {inst.name} ({inst.title})
                       </option>
@@ -4284,6 +4580,297 @@ export const Admin: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Add / Edit Instructor Modal */}
+      {showInstructorModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in overflow-y-auto">
+          <div className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-white/10 space-y-5 my-8 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-4">
+              <div>
+                <h3 className="font-extrabold text-base sm:text-lg text-[#0F4C45] dark:text-[#FAF8F5]">
+                  {editingInstructorId ? 'Edit Instructor Profile' : 'Add New Instructor'}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Manage public instructor card details, expertise, and directory approval status.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowInstructorModal(false);
+                  setEditingInstructorId(null);
+                }}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!instName.trim() || !instTitle.trim()) return;
+                const skillsArr = instSkillsInput
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                const subjectsArr = instSubjectsInput
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                const existingMatch = editingInstructorId
+                  ? adminInstructors.find((i) => i.id === editingInstructorId)
+                  : undefined;
+
+                if (editingInstructorId) {
+                  await updateInstructor(editingInstructorId, {
+                    name: instName.trim(),
+                    title: instTitle.trim(),
+                    bio: instBio.trim() || 'Verified mentor on SkillSwap.',
+                    avatar: instAvatar.trim(),
+                    skills: skillsArr,
+                    teachingSubjects: subjectsArr,
+                    experienceYears: Math.max(0, Number(instExpYears) || 1),
+                    rating: Math.min(5, Math.max(0, Number(instRating) || 4.9)),
+                    studentsCount: Math.max(0, Number(instStudentsCount) || 0),
+                    approved: instApproved,
+                    coursesCount: existingMatch?.coursesCount || 0,
+                  });
+                } else {
+                  await addInstructor({
+                    name: instName.trim(),
+                    title: instTitle.trim(),
+                    bio: instBio.trim() || 'Verified mentor on SkillSwap.',
+                    avatar: instAvatar.trim(),
+                    skills: skillsArr,
+                    teachingSubjects: subjectsArr,
+                    experienceYears: Math.max(0, Number(instExpYears) || 1),
+                    rating: Math.min(5, Math.max(0, Number(instRating) || 4.9)),
+                    studentsCount: Math.max(0, Number(instStudentsCount) || 0),
+                    coursesCount: 0,
+                    approved: instApproved,
+                  });
+                }
+
+                setShowInstructorModal(false);
+                setEditingInstructorId(null);
+              }}
+              className="space-y-4 text-xs"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Full Name *</label>
+                  <input
+                    type="text"
+                    value={instName}
+                    onChange={(e) => setInstName(e.target.value)}
+                    placeholder="e.g. Dr. Shahmeer Ahmed"
+                    required
+                    className="w-full p-2.5 rounded-xl border bg-[#FAF8F5] dark:bg-black/50 border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Role / Designation *</label>
+                  <input
+                    type="text"
+                    value={instTitle}
+                    onChange={(e) => setInstTitle(e.target.value)}
+                    placeholder="e.g. Principal Software Engineer"
+                    required
+                    className="w-full p-2.5 rounded-xl border bg-[#FAF8F5] dark:bg-black/50 border-slate-300 dark:border-white/10"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Avatar Picture URL</label>
+                <input
+                  type="url"
+                  value={instAvatar}
+                  onChange={(e) => setInstAvatar(e.target.value)}
+                  placeholder="https://images.unsplash.com/..."
+                  className="w-full p-2.5 rounded-xl border bg-[#FAF8F5] dark:bg-black/50 border-slate-300 dark:border-white/10"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Bio &amp; Teaching Background *</label>
+                <textarea
+                  rows={3}
+                  value={instBio}
+                  onChange={(e) => setInstBio(e.target.value)}
+                  placeholder="Brief background, mentoring focus, and practical experience..."
+                  required
+                  className="w-full p-2.5 rounded-xl border bg-[#FAF8F5] dark:bg-black/50 border-slate-300 dark:border-white/10"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Skills (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={instSkillsInput}
+                    onChange={(e) => setInstSkillsInput(e.target.value)}
+                    placeholder="React, TypeScript, Figma"
+                    className="w-full p-2.5 rounded-xl border bg-[#FAF8F5] dark:bg-black/50 border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Teaching Subjects (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={instSubjectsInput}
+                    onChange={(e) => setInstSubjectsInput(e.target.value)}
+                    placeholder="Full-Stack Web, UI/UX"
+                    className="w-full p-2.5 rounded-xl border bg-[#FAF8F5] dark:bg-black/50 border-slate-300 dark:border-white/10"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Experience (Yrs)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={instExpYears}
+                    onChange={(e) => setInstExpYears(Number(e.target.value) || 0)}
+                    className="w-full p-2.5 rounded-xl border bg-[#FAF8F5] dark:bg-black/50 border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Rating (0–5)</label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0"
+                    max="5"
+                    value={instRating}
+                    onChange={(e) => setInstRating(Number(e.target.value) || 5)}
+                    className="w-full p-2.5 rounded-xl border bg-[#FAF8F5] dark:bg-black/50 border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Students Taught</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={instStudentsCount}
+                    onChange={(e) => setInstStudentsCount(Number(e.target.value) || 0)}
+                    className="w-full p-2.5 rounded-xl border bg-[#FAF8F5] dark:bg-black/50 border-slate-300 dark:border-white/10"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 font-semibold cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={instApproved}
+                  onChange={(e) => setInstApproved(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[#0F4C45]"
+                />
+                <span>Approved &amp; visible on public Instructor Directory</span>
+              </label>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-200 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowInstructorModal(false);
+                    setEditingInstructorId(null);
+                  }}
+                  className="px-5 py-2.5 rounded-full text-xs font-semibold text-slate-500"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md"
+                >
+                  {editingInstructorId ? 'Save Instructor Changes' : 'Add Instructor'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Fresh Handover Reset Confirmation Modal */}
+      {showHandoverResetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
+          <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-amber-500/30 space-y-5">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <RotateCcw className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base text-[#0F4C45] dark:text-[#FAF8F5]">
+                    Reset to Fresh Handover Starter State?
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Clean slate for client handover and feature walkthroughs
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isResettingHandover}
+                onClick={() => setShowHandoverResetModal(false)}
+                aria-label="Close handover reset dialog"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2.5 leading-relaxed">
+              <p>
+                This will remove all old test/dummy records across catalog &amp; transaction collections and seed a clean minimal starter version:
+              </p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li><strong>2 starter Courses</strong>, <strong>2 Skills</strong>, <strong>2 Workshops</strong>, <strong>1 Proposal</strong></li>
+                <li><strong>2 approved Starter Instructors</strong> visible on both Customer &amp; Admin panels</li>
+                <li><strong>5 Core Team profiles</strong>, <strong>2 Payment Accounts</strong>, <strong>1 Coupon (SWAP20)</strong>, <strong>1 Welcome Update</strong></li>
+                <li>Clears old sample orders, enrollments, reviews, and previous audit logs</li>
+              </ul>
+              <p className="text-[11px] text-[#0F4C45] dark:text-[#2DD4BF] font-semibold">
+                Your 5 authorized admin accounts and registered user logins will remain intact.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-200 dark:border-white/10">
+              <button
+                type="button"
+                disabled={isResettingHandover}
+                onClick={() => setShowHandoverResetModal(false)}
+                className="px-5 py-2.5 rounded-full text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isResettingHandover}
+                onClick={async () => {
+                  setIsResettingHandover(true);
+                  try {
+                    await resetToFreshHandoverState();
+                    setShowHandoverResetModal(false);
+                  } finally {
+                    setIsResettingHandover(false);
+                  }
+                }}
+                className="px-6 py-2.5 rounded-full text-xs font-extrabold bg-[#0F4C45] hover:bg-[#0A3732] disabled:opacity-60 text-white shadow-md flex items-center gap-2"
+              >
+                <RotateCcw className={`w-3.5 h-3.5 ${isResettingHandover ? 'animate-spin' : ''}`} />
+                <span>{isResettingHandover ? 'Resetting Database...' : 'Confirm Fresh Handover Reset'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+

@@ -174,7 +174,8 @@
         "copyrightText": { "type": "string", "maxLength": 200 },
         "paymentAssurance1": { "type": "string", "maxLength": 120 },
         "paymentAssurance2": { "type": "string", "maxLength": 120 },
-        "revenueSharePercent": { "type": "number" }
+        "revenueSharePercent": { "type": "number" },
+        "instructorsSeeded": { "type": "boolean" }
       },
       "required": ["siteName", "supportEmail", "whatsappNumber"]
     },

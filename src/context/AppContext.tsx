@@ -12,6 +12,7 @@ import {
   updateDoc,
   deleteDoc,
   getDoc,
+  getDocs,
   enableNetwork,
   query,
   where,
@@ -78,7 +79,7 @@ import {
   sanitizeWorkshopPayload,
   sanitizeProposalPayload,
   sanitizePublicInstructorPayload,
-  mergePublicInstructors,
+  resolveInstructorsDirectory,
   calculateRevenueSplit,
   isFirestoreOfflineError,
   clampString,
@@ -178,6 +179,10 @@ interface AppContextType {
   // Courses & Curriculum
   courses: Course[];
   instructors: Instructor[];
+  adminInstructors: Instructor[];
+  addInstructor: (instructor: Omit<Instructor, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateInstructor: (id: string, updates: Partial<Instructor>) => Promise<void>;
+  deleteInstructor: (id: string) => Promise<void>;
   categories: Category[];
   addCourse: (
     course: Omit<Course, 'id' | 'createdAt' | 'updatedAt' | 'studentsCount' | 'rating' | 'ratingCount'>
@@ -277,6 +282,7 @@ interface AppContextType {
   adminApproveInstructor: (uid: string, approved: boolean) => Promise<void>;
   adminGrantCourseAccess: (userId: string, courseId: string) => Promise<void>;
   adminRevokeEnrollment: (enrollmentId: string) => Promise<void>;
+  resetToFreshHandoverState: () => Promise<void>;
 
   // Notification Toast Helper
   toast: { message: string; type: 'success' | 'error' | 'info' } | null;
@@ -391,10 +397,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [workshops, setWorkshops] = useState<Workshop[]>(INITIAL_WORKSHOPS);
   const [proposals, setProposals] = useState<InstructorProposal[]>(INITIAL_PROPOSALS);
   const [publicInstructorsDocs, setPublicInstructorsDocs] = useState<Instructor[]>([]);
-  const instructors = useMemo(
-    () => mergePublicInstructors(INITIAL_INSTRUCTORS, publicInstructorsDocs),
-    [publicInstructorsDocs]
-  );
   const [categories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [orders, setOrders] = useState<Order[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -405,6 +407,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [studentsList, setStudentsList] = useState<User[]>([]);
   const [teamMembers, setTeamMembers] = useState<AdminProfile[]>(ADMIN_TEAM);
+
+  const instructors = useMemo(
+    () =>
+      resolveInstructorsDirectory({
+        initialInstructors: INITIAL_INSTRUCTORS,
+        firestoreDocs: publicInstructorsDocs,
+        instructorsSeeded: Boolean(siteSettings.instructorsSeeded),
+        includeUnapproved: false,
+      }),
+    [publicInstructorsDocs, siteSettings.instructorsSeeded]
+  );
+
+  const adminInstructors = useMemo(
+    () =>
+      resolveInstructorsDirectory({
+        initialInstructors: INITIAL_INSTRUCTORS,
+        firestoreDocs: publicInstructorsDocs,
+        instructorsSeeded: Boolean(siteSettings.instructorsSeeded),
+        includeUnapproved: true,
+      }),
+    [publicInstructorsDocs, siteSettings.instructorsSeeded]
+  );
 
   // Local Cart & Wishlist (client shopping state)
   const [wishlist, setWishlist] = useState<string[]>(() => getStored('wishlist', []));
@@ -424,45 +448,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const settingsRef = doc(firestore, 'siteSettings', 'main');
       const settingsSnap = await getDoc(settingsRef);
       if (settingsSnap.exists()) {
-        if (ADMIN_TEAM.length > 0) {
-          const teamSeedCheck = await getDoc(doc(firestore, 'team', ADMIN_TEAM[0].id));
-          if (!teamSeedCheck.exists()) {
-            const teamBatch = writeBatch(firestore);
-            ADMIN_TEAM.forEach((member) => {
-              teamBatch.set(doc(firestore, 'team', member.id), stripUndefined(sanitizeTeamMemberPayload(member)));
+        const settingsData = settingsSnap.data() as SiteSettings;
+        if (!settingsData.instructorsSeeded) {
+          const pubInstSnap = await getDocs(collection(firestore, 'publicInstructors'));
+          const migrateBatch = writeBatch(firestore);
+          if (pubInstSnap.empty) {
+            INITIAL_INSTRUCTORS.forEach((inst) => {
+              migrateBatch.set(
+                doc(firestore, 'publicInstructors', inst.id),
+                stripUndefined(sanitizePublicInstructorPayload(inst))
+              );
             });
-            await teamBatch.commit();
           }
-        }
-        if (INITIAL_SKILLS.length > 0) {
-          const skillSeedCheck = await getDoc(doc(firestore, 'skills', INITIAL_SKILLS[0].id));
-          if (!skillSeedCheck.exists()) {
-            const skillBatch = writeBatch(firestore);
-            INITIAL_SKILLS.forEach((skill) => {
-              skillBatch.set(doc(firestore, 'skills', skill.id), stripUndefined(sanitizeSkillPayload(skill)));
-            });
-            await skillBatch.commit();
-          }
-        }
-        if (INITIAL_WORKSHOPS.length > 0) {
-          const wsSeedCheck = await getDoc(doc(firestore, 'workshops', INITIAL_WORKSHOPS[0].id));
-          if (!wsSeedCheck.exists()) {
-            const wsBatch = writeBatch(firestore);
-            INITIAL_WORKSHOPS.forEach((ws) => {
-              wsBatch.set(doc(firestore, 'workshops', ws.id), stripUndefined(sanitizeWorkshopPayload(ws)));
-            });
-            await wsBatch.commit();
-          }
-        }
-        if (INITIAL_PROPOSALS.length > 0) {
-          const propSeedCheck = await getDoc(doc(firestore, 'proposals', INITIAL_PROPOSALS[0].id));
-          if (!propSeedCheck.exists()) {
-            const propBatch = writeBatch(firestore);
-            INITIAL_PROPOSALS.forEach((prop) => {
-              propBatch.set(doc(firestore, 'proposals', prop.id), stripUndefined(sanitizeProposalPayload(prop)));
-            });
-            await propBatch.commit();
-          }
+          migrateBatch.set(settingsRef, { instructorsSeeded: true }, { merge: true });
+          await migrateBatch.commit();
         }
         return;
       }
@@ -663,6 +662,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const loaded = snap.docs.map((d) => ({ ...(d.data() as Course), id: d.id }));
           loaded.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
           setCourses(loaded);
+        } else if (isAdminVerified) {
+          setCourses([]);
+        } else {
+          setCourses(INITIAL_COURSES);
         }
       },
       (error) => {
@@ -1951,6 +1954,241 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // Direct Instructor Directory CRUD (Admin Panel: add, edit, approve/hide, delete seeded & custom instructors)
+  const addInstructor = async (
+    data: Omit<Instructor, 'id' | 'createdAt' | 'updatedAt'>
+  ) => {
+    const firestore = db;
+    if (!firestore || !isAdminVerified) return;
+    const id = `inst_${Date.now()}`;
+    const nowIso = new Date().toISOString();
+    const payload = sanitizePublicInstructorPayload({
+      ...data,
+      id,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    try {
+      const batch = writeBatch(firestore);
+      batch.set(doc(firestore, 'publicInstructors', id), stripUndefined(payload));
+      if (!siteSettings.instructorsSeeded) {
+        batch.set(doc(firestore, 'siteSettings', 'main'), { instructorsSeeded: true }, { merge: true });
+      }
+      await batch.commit();
+      await logAdminAction('Instructor Added', payload.name, payload.title);
+      showToast(`Instructor "${payload.name}" added to directory!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `publicInstructors/${id}`);
+    }
+  };
+
+  const updateInstructor = async (id: string, updates: Partial<Instructor>) => {
+    const firestore = db;
+    if (!firestore || !isAdminVerified) return;
+    const existing = adminInstructors.find((inst) => inst.id === id);
+    if (!existing) return;
+    const nowIso = new Date().toISOString();
+    const payload = sanitizePublicInstructorPayload({
+      ...existing,
+      ...updates,
+      id,
+      updatedAt: nowIso,
+    });
+    try {
+      const batch = writeBatch(firestore);
+      batch.set(doc(firestore, 'publicInstructors', id), stripUndefined(payload));
+      if (existing.uid && updates.approved !== undefined) {
+        batch.set(
+          doc(firestore, 'users', existing.uid),
+          { approvedInstructor: Boolean(updates.approved), lastLogin: nowIso },
+          { merge: true }
+        );
+      }
+      if (!siteSettings.instructorsSeeded) {
+        batch.set(doc(firestore, 'siteSettings', 'main'), { instructorsSeeded: true }, { merge: true });
+      }
+      await batch.commit();
+      await logAdminAction('Instructor Updated', payload.name, payload.title);
+      showToast(`Instructor "${payload.name}" updated!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `publicInstructors/${id}`);
+    }
+  };
+
+  const deleteInstructor = async (id: string) => {
+    const firestore = db;
+    if (!firestore || !isAdminVerified) return;
+    const existing = adminInstructors.find((inst) => inst.id === id);
+    const nowIso = new Date().toISOString();
+    try {
+      const batch = writeBatch(firestore);
+      batch.delete(doc(firestore, 'publicInstructors', id));
+      if (existing?.uid) {
+        batch.set(
+          doc(firestore, 'users', existing.uid),
+          { approvedInstructor: false, lastLogin: nowIso },
+          { merge: true }
+        );
+      }
+      if (!siteSettings.instructorsSeeded) {
+        batch.set(doc(firestore, 'siteSettings', 'main'), { instructorsSeeded: true }, { merge: true });
+      }
+      await batch.commit();
+      if (existing) {
+        await logAdminAction('Instructor Deleted', existing.name, existing.title);
+      }
+      showToast('Instructor removed permanently.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `publicInstructors/${id}`);
+    }
+  };
+
+  // Fresh Handover Reset: clears bloated test/dummy records and seeds minimal starter data
+  const resetToFreshHandoverState = async () => {
+    const firestore = db;
+    if (!firestore || !isAdminVerified) {
+      showToast('Only authorized administrators can reset platform data.', 'error');
+      return;
+    }
+
+    const collectionsToReset = [
+      'courses',
+      'skills',
+      'workshops',
+      'proposals',
+      'team',
+      'news',
+      'coupons',
+      'reviews',
+      'orders',
+      'enrollments',
+      'auditLogs',
+      'publicInstructors',
+    ];
+
+    try {
+      const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+
+      for (const colName of collectionsToReset) {
+        const snap = await getDocs(collection(firestore, colName));
+        snap.docs.forEach((docSnap) => {
+          ops.push((batch) => batch.delete(docSnap.ref));
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      const freshSettings: SiteSettings = {
+        ...INITIAL_SITE_SETTINGS,
+        instructorsSeeded: true,
+      };
+      ops.push((batch) =>
+        batch.set(doc(firestore, 'siteSettings', 'main'), stripUndefined(freshSettings))
+      );
+
+      ADMIN_TEAM.forEach((member) => {
+        ops.push((batch) =>
+          batch.set(
+            doc(firestore, 'team', member.id),
+            stripUndefined(sanitizeTeamMemberPayload(member))
+          )
+        );
+      });
+
+      INITIAL_INSTRUCTORS.forEach((inst) => {
+        ops.push((batch) =>
+          batch.set(
+            doc(firestore, 'publicInstructors', inst.id),
+            stripUndefined(sanitizePublicInstructorPayload(inst))
+          )
+        );
+      });
+
+      INITIAL_COURSES.forEach((course) => {
+        ops.push((batch) =>
+          batch.set(
+            doc(firestore, 'courses', course.id),
+            stripUndefined(sanitizeCoursePayload(course))
+          )
+        );
+      });
+
+      INITIAL_SKILLS.forEach((skill) => {
+        ops.push((batch) =>
+          batch.set(
+            doc(firestore, 'skills', skill.id),
+            stripUndefined(sanitizeSkillPayload(skill))
+          )
+        );
+      });
+
+      INITIAL_WORKSHOPS.forEach((ws) => {
+        ops.push((batch) =>
+          batch.set(
+            doc(firestore, 'workshops', ws.id),
+            stripUndefined(sanitizeWorkshopPayload(ws))
+          )
+        );
+      });
+
+      INITIAL_PROPOSALS.forEach((prop) => {
+        ops.push((batch) =>
+          batch.set(
+            doc(firestore, 'proposals', prop.id),
+            stripUndefined(sanitizeProposalPayload(prop))
+          )
+        );
+      });
+
+      INITIAL_COUPONS.forEach((coupon) => {
+        ops.push((batch) =>
+          batch.set(doc(firestore, 'coupons', coupon.id), stripUndefined(coupon))
+        );
+      });
+
+      INITIAL_NEWS_UPDATES.forEach((news) => {
+        ops.push((batch) =>
+          batch.set(
+            doc(firestore, 'news', news.id),
+            stripUndefined(sanitizeNewsPayload(news))
+          )
+        );
+      });
+
+      const resetAuditId = `audit_reset_${Date.now()}`;
+      const resetLog: AuditLog = {
+        id: resetAuditId,
+        adminEmail: clampString(currentUser?.email || PRIMARY_ADMIN_CREDENTIAL.email, 150),
+        adminName: clampString(currentUser?.name || PRIMARY_ADMIN_CREDENTIAL.name, 100),
+        action: 'Platform Reset to Fresh Handover State',
+        target: 'All Catalog & Order Collections',
+        details: 'Cleared old dummy/test records and restored minimal handover starter data.',
+        createdAt: nowIso,
+      };
+      ops.push((batch) =>
+        batch.set(doc(firestore, 'auditLogs', resetAuditId), stripUndefined(resetLog))
+      );
+
+      const CHUNK_SIZE = 400;
+      for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+        const batch = writeBatch(firestore);
+        const chunk = ops.slice(i, i + CHUNK_SIZE);
+        chunk.forEach((applyOp) => applyOp(batch));
+        await batch.commit();
+      }
+
+      setOrders([]);
+      setEnrollments([]);
+      setReviews([]);
+      clearCart();
+      showToast(
+        'Fresh Handover Reset complete! Database now holds minimal clean starter records.',
+        'success'
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'siteSettings/main');
+    }
+  };
+
   const adminGrantCourseAccess = async (userId: string, courseId: string) => {
     const firestore = db;
     if (!firestore) return;
@@ -2369,6 +2607,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         calculateSplit,
         courses,
         instructors,
+        adminInstructors,
+        addInstructor,
+        updateInstructor,
+        deleteInstructor,
         categories,
         addCourse,
         updateCourse,
@@ -2430,6 +2672,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         adminApproveInstructor,
         adminGrantCourseAccess,
         adminRevokeEnrollment,
+        resetToFreshHandoverState,
         toast,
         showToast,
       }}

@@ -543,6 +543,54 @@ export function mergePublicInstructors(
   return Array.from(byId.values());
 }
 
+/**
+ * Resolves the authoritative instructors list:
+ * - Once `instructorsSeeded` is true in Firestore, Firestore docs are strictly authoritative
+ *   (so deleting a seeded instructor permanently removes it instead of resurrecting from mockData).
+ * - If `includeUnapproved` is true (Admin panel), includes hidden/pending instructor docs as well.
+ * - Before initial DB seeding (`!instructorsSeeded`), falls back gracefully to `initialInstructors`
+ *   merged with any Firestore docs.
+ */
+export function resolveInstructorsDirectory(params: {
+  initialInstructors: Instructor[];
+  firestoreDocs: Instructor[];
+  instructorsSeeded?: boolean;
+  includeUnapproved?: boolean;
+}): Instructor[] {
+  const {
+    initialInstructors,
+    firestoreDocs,
+    instructorsSeeded = false,
+    includeUnapproved = false,
+  } = params;
+
+  const sortList = (list: Instructor[]) =>
+    [...list].sort((a, b) => a.name.localeCompare(b.name));
+
+  if (instructorsSeeded) {
+    const base = includeUnapproved
+      ? firestoreDocs
+      : firestoreDocs.filter((inst) => inst.approved === true);
+    return sortList(base);
+  }
+
+  // Fallback before Firestore has completed initial instructor seeding
+  const byId = new Map<string, Instructor>();
+  for (const seed of initialInstructors) {
+    if (includeUnapproved || seed.approved !== false) {
+      byId.set(seed.id, { ...seed, approved: seed.approved !== false });
+    }
+  }
+  for (const docItem of firestoreDocs) {
+    if (includeUnapproved || docItem.approved === true) {
+      byId.set(docItem.id, docItem);
+    } else if (docItem.approved === false) {
+      byId.delete(docItem.id);
+    }
+  }
+  return sortList(Array.from(byId.values()));
+}
+
 export function getInstructorOfferings(
   instructor: Pick<Instructor, 'id' | 'uid' | 'name'>,
   courses: Course[],
@@ -576,6 +624,7 @@ export function getInstructorOfferings(
     workshops: workshops.filter(matchWorkshop),
   };
 }
+
 
 
 
