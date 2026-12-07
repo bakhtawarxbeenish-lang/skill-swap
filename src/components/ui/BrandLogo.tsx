@@ -1,6 +1,6 @@
 import React from 'react';
 
-export const BRAND_LOGO_SRC = '/assets/aistudio/WhatsApp_Image_2026-11-18_at_9.22.40_AM_14413091.jpeg';
+export const BRAND_LOGO_SRC = '/assets/aistudio/WhatsApp_Image_2026-12-07_at_10.52.25_PM_76bb0326.jpeg';
 
 interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -17,12 +17,12 @@ const SIZE_CLASSES: Record<NonNullable<BrandLogoProps['size']>, string> = {
 export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 'md', className = '' }) => {
   return (
     <div
-      className={`${SIZE_CLASSES[size]} overflow-hidden shrink-0 shadow-md shadow-teal-600/20 ring-1 ring-teal-500/25 bg-[#008d85] flex items-center justify-center ${className}`}
+      className={`${SIZE_CLASSES[size]} overflow-hidden shrink-0 shadow-md shadow-teal-600/20 ring-1 ring-teal-500/25 bg-white flex items-center justify-center ${className}`}
     >
       <img
         src={BRAND_LOGO_SRC}
         alt="SkillSwap Logo"
-        className="w-full h-full object-cover scale-[1.15]"
+        className="w-full h-full object-contain p-0.5"
         decoding="async"
       />
     </div>

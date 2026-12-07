@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   onAuthStateChanged,
   User as FirebaseUser,
@@ -48,6 +48,9 @@ import {
   Lesson,
   NewsUpdate,
   CustomLink,
+  Skill,
+  Workshop,
+  InstructorProposal,
 } from '../types';
 import {
   PRIMARY_ADMIN_CREDENTIAL,
@@ -58,6 +61,9 @@ import {
   INITIAL_SITE_SETTINGS,
   INITIAL_COUPONS,
   INITIAL_NEWS_UPDATES,
+  INITIAL_SKILLS,
+  INITIAL_WORKSHOPS,
+  INITIAL_PROPOSALS,
 } from '../lib/mockData';
 import {
   isAuthorizedAdminEmail,
@@ -68,6 +74,12 @@ import {
   sanitizeNewsPayload,
   sanitizeTeamMemberPayload,
   sanitizeUserProfilePayload,
+  sanitizeSkillPayload,
+  sanitizeWorkshopPayload,
+  sanitizeProposalPayload,
+  sanitizePublicInstructorPayload,
+  mergePublicInstructors,
+  calculateRevenueSplit,
   isFirestoreOfflineError,
   clampString,
 } from '../utils/platformLogic';
@@ -99,11 +111,23 @@ interface AppContextType {
   // Auth & Roles
   authReady: boolean;
   currentUser: User | null;
-  currentRole: 'visitor' | 'student' | 'admin';
+  currentRole: 'visitor' | 'student' | 'instructor' | 'admin';
   loginWithStudentCredentials: (
     email: string,
     pass: string,
     name?: string,
+    isSignup?: boolean
+  ) => Promise<{ success: boolean; message: string }>;
+  loginAsInstructor: (
+    email: string,
+    pass: string,
+    name?: string,
+    instructorDetails?: {
+      skills?: string[];
+      experienceYears?: number;
+      teachingSubjects?: string[];
+      instructorBio?: string;
+    },
     isSignup?: boolean
   ) => Promise<{ success: boolean; message: string }>;
   loginWithGoogle: () => Promise<{ success: boolean; message: string; isAdmin?: boolean }>;
@@ -118,6 +142,38 @@ interface AppContextType {
   addTeamMember: (member: Omit<AdminProfile, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateTeamMember: (id: string, updates: Partial<AdminProfile>) => Promise<void>;
   deleteTeamMember: (id: string) => Promise<void>;
+
+  // Services: Skills Catalog
+  skills: Skill[];
+  addSkill: (skill: Omit<Skill, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateSkill: (id: string, updates: Partial<Skill>) => Promise<void>;
+  deleteSkill: (id: string) => Promise<void>;
+
+  // Services: Workshops
+  workshops: Workshop[];
+  addWorkshop: (workshop: Omit<Workshop, 'id' | 'createdAt' | 'updatedAt' | 'registeredCount'>) => Promise<void>;
+  updateWorkshop: (id: string, updates: Partial<Workshop>) => Promise<void>;
+  deleteWorkshop: (id: string) => Promise<void>;
+  registerForWorkshop: (workshop: Workshop) => Promise<{ success: boolean; message: string }>;
+
+  // Instructor Proposals (requires admin approval)
+  proposals: InstructorProposal[];
+  submitProposal: (
+    proposal: Omit<InstructorProposal, 'id' | 'status' | 'createdAt' | 'updatedAt' | 'instructorId' | 'instructorName' | 'instructorEmail'>
+  ) => Promise<{ success: boolean; message: string }>;
+  adminReviewProposal: (proposalId: string, status: 'approved' | 'rejected', adminNotes?: string) => Promise<void>;
+  deleteProposal: (proposalId: string) => Promise<void>;
+
+  // Revenue Sharing (10% to 15%)
+  revenueSharePercent: number;
+  updateRevenueSharePercent: (percent: number) => Promise<void>;
+  calculateSplit: (price: number) => {
+    price: number;
+    platformSharePercent: number;
+    instructorSharePercent: number;
+    platformFee: number;
+    instructorEarnings: number;
+  };
 
   // Courses & Curriculum
   courses: Course[];
@@ -215,9 +271,10 @@ interface AppContextType {
   toggleApproveReview: (id: string) => Promise<void>;
   deleteReview: (id: string) => Promise<void>;
 
-  // Customers & Manual Access Control
+  // Customers, Instructors & Manual Access Control
   studentsList: User[];
   toggleBlockStudent: (uid: string) => Promise<void>;
+  adminApproveInstructor: (uid: string, approved: boolean) => Promise<void>;
   adminGrantCourseAccess: (userId: string, courseId: string) => Promise<void>;
   adminRevokeEnrollment: (enrollmentId: string) => Promise<void>;
 
@@ -320,15 +377,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isAuthorizedAdminEmail(firebaseUser.email)
   );
 
-  const currentRole: 'visitor' | 'student' | 'admin' = currentUser
+  const currentRole: 'visitor' | 'student' | 'instructor' | 'admin' = currentUser
     ? currentUser.role === 'admin' && isAdminVerified
       ? 'admin'
+      : currentUser.role === 'instructor'
+      ? 'instructor'
       : 'student'
     : 'visitor';
 
   // Data Collections (Backed by Real-Time Cloud Firestore)
   const [courses, setCourses] = useState<Course[]>(INITIAL_COURSES);
-  const [instructors] = useState<Instructor[]>(INITIAL_INSTRUCTORS);
+  const [skills, setSkills] = useState<Skill[]>(INITIAL_SKILLS);
+  const [workshops, setWorkshops] = useState<Workshop[]>(INITIAL_WORKSHOPS);
+  const [proposals, setProposals] = useState<InstructorProposal[]>(INITIAL_PROPOSALS);
+  const [publicInstructorsDocs, setPublicInstructorsDocs] = useState<Instructor[]>([]);
+  const instructors = useMemo(
+    () => mergePublicInstructors(INITIAL_INSTRUCTORS, publicInstructorsDocs),
+    [publicInstructorsDocs]
+  );
   const [categories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [orders, setOrders] = useState<Order[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -368,6 +434,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             await teamBatch.commit();
           }
         }
+        if (INITIAL_SKILLS.length > 0) {
+          const skillSeedCheck = await getDoc(doc(firestore, 'skills', INITIAL_SKILLS[0].id));
+          if (!skillSeedCheck.exists()) {
+            const skillBatch = writeBatch(firestore);
+            INITIAL_SKILLS.forEach((skill) => {
+              skillBatch.set(doc(firestore, 'skills', skill.id), stripUndefined(sanitizeSkillPayload(skill)));
+            });
+            await skillBatch.commit();
+          }
+        }
+        if (INITIAL_WORKSHOPS.length > 0) {
+          const wsSeedCheck = await getDoc(doc(firestore, 'workshops', INITIAL_WORKSHOPS[0].id));
+          if (!wsSeedCheck.exists()) {
+            const wsBatch = writeBatch(firestore);
+            INITIAL_WORKSHOPS.forEach((ws) => {
+              wsBatch.set(doc(firestore, 'workshops', ws.id), stripUndefined(sanitizeWorkshopPayload(ws)));
+            });
+            await wsBatch.commit();
+          }
+        }
+        if (INITIAL_PROPOSALS.length > 0) {
+          const propSeedCheck = await getDoc(doc(firestore, 'proposals', INITIAL_PROPOSALS[0].id));
+          if (!propSeedCheck.exists()) {
+            const propBatch = writeBatch(firestore);
+            INITIAL_PROPOSALS.forEach((prop) => {
+              propBatch.set(doc(firestore, 'proposals', prop.id), stripUndefined(sanitizeProposalPayload(prop)));
+            });
+            await propBatch.commit();
+          }
+        }
         return;
       }
 
@@ -384,6 +480,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       ADMIN_TEAM.forEach((member) => {
         batch.set(doc(firestore, 'team', member.id), stripUndefined(sanitizeTeamMemberPayload(member)));
+      });
+      INITIAL_SKILLS.forEach((skill) => {
+        batch.set(doc(firestore, 'skills', skill.id), stripUndefined(sanitizeSkillPayload(skill)));
+      });
+      INITIAL_WORKSHOPS.forEach((ws) => {
+        batch.set(doc(firestore, 'workshops', ws.id), stripUndefined(sanitizeWorkshopPayload(ws)));
+      });
+      INITIAL_PROPOSALS.forEach((prop) => {
+        batch.set(doc(firestore, 'proposals', prop.id), stripUndefined(sanitizeProposalPayload(prop)));
+      });
+      INITIAL_INSTRUCTORS.forEach((inst) => {
+        batch.set(
+          doc(firestore, 'publicInstructors', inst.id),
+          stripUndefined(sanitizePublicInstructorPayload(inst))
+        );
       });
       await batch.commit();
     } catch (err) {
@@ -455,7 +566,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       if (existingSnap && existingSnap.exists()) {
         const existingData = existingSnap.data() as User;
-        const resolvedRole = isAdminAccount ? 'admin' : 'student';
+        const resolvedRole = isAdminAccount
+          ? 'admin'
+          : existingData.role === 'instructor'
+          ? 'instructor'
+          : 'student';
         const merged: User = sanitizeUserProfilePayload({
           ...existingData,
           uid: fbUser.uid,
@@ -606,12 +721,77 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     );
 
+    // 6. Skills Catalog
+    const skillsQuery = isAdminVerified
+      ? collection(db, 'skills')
+      : query(collection(db, 'skills'), where('status', '==', 'active'));
+
+    const skillsUnsub = onSnapshot(
+      skillsQuery,
+      (snap) => {
+        if (!snap.empty) {
+          const loaded = snap.docs.map((d) => ({ ...(d.data() as Skill), id: d.id }));
+          loaded.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+          setSkills(loaded);
+        } else if (isAdminVerified) {
+          setSkills([]);
+        } else {
+          setSkills(INITIAL_SKILLS);
+        }
+      },
+      (error) => {
+        console.warn('Skills listener notice:', error.message);
+      }
+    );
+
+    // 7. Workshops
+    const workshopsQuery = isAdminVerified
+      ? collection(db, 'workshops')
+      : query(collection(db, 'workshops'), where('status', 'in', ['upcoming', 'completed']));
+
+    const workshopsUnsub = onSnapshot(
+      workshopsQuery,
+      (snap) => {
+        if (!snap.empty) {
+          const loaded = snap.docs.map((d) => ({ ...(d.data() as Workshop), id: d.id }));
+          loaded.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+          setWorkshops(loaded);
+        } else if (isAdminVerified) {
+          setWorkshops([]);
+        } else {
+          setWorkshops(INITIAL_WORKSHOPS);
+        }
+      },
+      (error) => {
+        console.warn('Workshops listener notice:', error.message);
+      }
+    );
+
+    // 8. Public Approved Instructors Directory
+    const pubInstQuery = isAdminVerified
+      ? collection(db, 'publicInstructors')
+      : query(collection(db, 'publicInstructors'), where('approved', '==', true));
+
+    const pubInstUnsub = onSnapshot(
+      pubInstQuery,
+      (snap) => {
+        const loaded = snap.docs.map((d) => ({ ...(d.data() as Instructor), id: d.id }));
+        setPublicInstructorsDocs(loaded);
+      },
+      (error) => {
+        console.warn('Public instructors listener notice:', error.message);
+      }
+    );
+
     return () => {
       settingsUnsub();
       coursesUnsub();
       newsUnsub();
       reviewsUnsub();
       teamUnsub();
+      skillsUnsub();
+      workshopsUnsub();
+      pubInstUnsub();
     };
   }, [isAdminVerified]);
 
@@ -627,9 +807,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as User;
+          const resolvedRole = isAdminVerified
+            ? 'admin'
+            : data.role === 'instructor'
+            ? 'instructor'
+            : 'student';
           setCurrentUser({
             ...data,
-            role: isAdminVerified ? 'admin' : 'student',
+            role: resolvedRole,
           });
         }
       },
@@ -676,7 +861,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (error) => handleFirestoreError(error, OperationType.LIST, 'enrollments')
     );
 
-    // 5. Admin-only Collections (Students List + Audit Logs)
+    // 5. Proposals (All if admin, own if instructor)
+    const proposalsQuery = isAdminVerified
+      ? collection(db, 'proposals')
+      : query(collection(db, 'proposals'), where('instructorId', '==', uid));
+    const proposalsUnsub = onSnapshot(
+      proposalsQuery,
+      (snap) => {
+        const loaded = snap.docs.map((d) => ({ ...(d.data() as InstructorProposal), id: d.id }));
+        loaded.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        setProposals(loaded);
+      },
+      (error) => console.warn('Proposals listener notice:', error.message)
+    );
+
+    // 6. Admin-only Collections (Students List + Audit Logs)
     let usersUnsub = () => {};
     let auditUnsub = () => {};
 
@@ -706,6 +905,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       couponsUnsub();
       ordersUnsub();
       enrollmentsUnsub();
+      proposalsUnsub();
       usersUnsub();
       auditUnsub();
     };
@@ -756,6 +956,85 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         await syncUserProfileOnAuth(cred.user);
         showToast(`Signed in as ${cred.user.displayName || cleanEmail}`, 'success');
         return { success: true, message: 'Signed in successfully.' };
+      }
+    } catch (err) {
+      const msg = formatFirebaseAuthError(err);
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  };
+
+  const loginAsInstructor = async (
+    email: string,
+    pass: string,
+    name?: string,
+    instructorDetails?: {
+      skills?: string[];
+      experienceYears?: number;
+      teachingSubjects?: string[];
+      instructorBio?: string;
+    },
+    isSignup = false
+  ): Promise<{ success: boolean; message: string }> => {
+    if (!auth) {
+      return { success: false, message: 'Firebase Authentication is not configured.' };
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      if (isSignup) {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, pass);
+        const displayName = name?.trim() || cleanEmail.split('@')[0] || 'Instructor';
+        await updateProfile(cred.user, { displayName });
+        try {
+          await sendEmailVerification(cred.user);
+        } catch {
+          // non-blocking
+        }
+        const nowIso = new Date().toISOString();
+        const profile: User = sanitizeUserProfilePayload({
+          uid: cred.user.uid,
+          email: cleanEmail,
+          name: displayName,
+          phone: cred.user.phoneNumber || '',
+          photoURL: cred.user.photoURL || '',
+          role: 'instructor',
+          skills: instructorDetails?.skills || [],
+          experienceYears: instructorDetails?.experienceYears || 1,
+          teachingSubjects: instructorDetails?.teachingSubjects || [],
+          instructorBio: instructorDetails?.instructorBio || '',
+          approvedInstructor: false,
+          country: 'Pakistan',
+          createdAt: nowIso,
+          lastLogin: nowIso,
+        });
+        if (db) {
+          await setDoc(doc(db, 'users', cred.user.uid), stripUndefined(profile));
+        }
+        setCurrentUser(profile);
+        showToast(`Instructor account registered! Welcome to SkillSwap, ${displayName}!`, 'success');
+        return { success: true, message: 'Instructor account registered successfully.' };
+      } else {
+        const cred = await signInWithEmailAndPassword(auth, cleanEmail, pass);
+        if (db) {
+          const userRef = doc(db, 'users', cred.user.uid);
+          const snap = await getDoc(userRef);
+          if (snap.exists()) {
+            const u = snap.data() as User;
+            if (u.role !== 'instructor' && !isAuthorizedAdminEmail(cleanEmail)) {
+              const updated = sanitizeUserProfilePayload({
+                ...u,
+                role: 'instructor',
+                lastLogin: new Date().toISOString(),
+              });
+              await setDoc(userRef, stripUndefined(updated), { merge: true });
+              setCurrentUser(updated);
+            } else {
+              setCurrentUser(u);
+            }
+          }
+        }
+        showToast(`Signed into Instructor Studio as ${cred.user.displayName || cleanEmail}`, 'success');
+        return { success: true, message: 'Signed in as instructor.' };
       }
     } catch (err) {
       const msg = formatFirebaseAuthError(err);
@@ -856,10 +1135,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...(updates.city !== undefined ? { city: clampString(updates.city, 100) } : {}),
       ...(updates.country !== undefined ? { country: clampString(updates.country, 100) } : {}),
       ...(updates.bio !== undefined ? { bio: clampString(updates.bio, 500) } : {}),
+      ...(updates.role === 'instructor' && currentUser.role === 'student' ? { role: 'instructor' } : {}),
+      ...(updates.skills !== undefined ? { skills: updates.skills.slice(0, 20).map((s) => clampString(s, 60)).filter(Boolean) } : {}),
+      ...(updates.experienceYears !== undefined ? { experienceYears: Math.max(0, Number(updates.experienceYears) || 0) } : {}),
+      ...(updates.teachingSubjects !== undefined
+        ? { teachingSubjects: updates.teachingSubjects.slice(0, 15).map((s) => clampString(s, 60)).filter(Boolean) }
+        : {}),
+      ...(updates.instructorBio !== undefined ? { instructorBio: clampString(updates.instructorBio, 800) } : {}),
       lastLogin: new Date().toISOString(),
     };
     try {
       await updateDoc(doc(db, 'users', currentUser.uid), stripUndefined(allowed));
+      if (currentUser.role === 'instructor' && currentUser.approvedInstructor) {
+        const publicUpdates: Record<string, unknown> = {
+          ...(allowed.name ? { name: allowed.name } : {}),
+          ...(updates.instructorBio !== undefined
+            ? { bio: clampString(updates.instructorBio, 800) }
+            : updates.bio !== undefined
+            ? { bio: clampString(updates.bio, 800) }
+            : {}),
+          ...(allowed.skills !== undefined ? { skills: allowed.skills } : {}),
+          ...(allowed.teachingSubjects !== undefined
+            ? { teachingSubjects: allowed.teachingSubjects }
+            : {}),
+          ...(allowed.experienceYears !== undefined
+            ? { experienceYears: allowed.experienceYears }
+            : {}),
+          updatedAt: new Date().toISOString(),
+        };
+        try {
+          await updateDoc(doc(db, 'publicInstructors', currentUser.uid), stripUndefined(publicUpdates));
+        } catch {
+          // Public card may not exist yet before admin approval
+        }
+      }
       showToast('Profile updated successfully!', 'success');
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `users/${currentUser.uid}`);
@@ -1041,7 +1350,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Course is already in your cart!', 'info');
       return;
     }
-    const instructor = instructors.find((i) => i.id === course.instructorId);
+    const instructor = instructors.find(
+      (i) => i.id === course.instructorId || i.uid === course.instructorId
+    );
     const item: CartItem = {
       courseId: course.id,
       title: course.title,
@@ -1580,6 +1891,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const adminApproveInstructor = async (uid: string, approved: boolean) => {
+    if (!db || !isAdminVerified) return;
+    const targetUser = studentsList.find((u) => u.uid === uid);
+    if (!targetUser) return;
+
+    const nowIso = new Date().toISOString();
+    const instructorCoursesCount = courses.filter(
+      (c) => c.status === 'published' && (c.instructorId === uid || c.instructorId === targetUser.uid)
+    ).length;
+
+    const publicPayload = sanitizePublicInstructorPayload({
+      id: uid,
+      uid,
+      name: targetUser.name,
+      title:
+        targetUser.teachingSubjects && targetUser.teachingSubjects.length > 0
+          ? `${targetUser.teachingSubjects[0]} Instructor`
+          : 'Verified SkillSwap Instructor',
+      avatar: targetUser.photoURL,
+      bio:
+        targetUser.instructorBio ||
+        targetUser.bio ||
+        'Verified industry instructor approved to mentor learners on SkillSwap.',
+      skills: targetUser.skills || [],
+      teachingSubjects: targetUser.teachingSubjects || [],
+      experienceYears: targetUser.experienceYears || 1,
+      approved,
+      rating: 5.0,
+      studentsCount: 0,
+      coursesCount: instructorCoursesCount,
+      createdAt: targetUser.createdAt || nowIso,
+      updatedAt: nowIso,
+    });
+
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', uid), {
+        approvedInstructor: approved,
+        role: 'instructor',
+        lastLogin: nowIso,
+      });
+      batch.set(doc(db, 'publicInstructors', uid), stripUndefined(publicPayload), { merge: true });
+      await batch.commit();
+
+      await logAdminAction(
+        approved ? 'Instructor Approved for Public Directory' : 'Instructor Removed from Public Directory',
+        targetUser.name,
+        targetUser.email
+      );
+      showToast(
+        approved
+          ? `${targetUser.name} is now approved and visible in the public Instructor Directory!`
+          : `${targetUser.name} has been removed from the public Instructor Directory.`,
+        'success'
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `publicInstructors/${uid}`);
+    }
+  };
+
   const adminGrantCourseAccess = async (userId: string, courseId: string) => {
     const firestore = db;
     if (!firestore) return;
@@ -1644,6 +2015,320 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // Skills Catalog CRUD
+  const addSkill = async (skill: Omit<Skill, 'id' | 'createdAt' | 'updatedAt'>) => {
+    if (!db) return;
+    const id = `skill_${Date.now()}`;
+    const nowIso = new Date().toISOString();
+    const payload = sanitizeSkillPayload({
+      ...skill,
+      id,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    try {
+      await setDoc(doc(db, 'skills', id), stripUndefined(payload));
+      await logAdminAction('Skill Added', payload.title, payload.category);
+      showToast(`Skill "${payload.title}" added to catalog!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `skills/${id}`);
+    }
+  };
+
+  const updateSkill = async (id: string, updates: Partial<Skill>) => {
+    if (!db) return;
+    const existing = skills.find((s) => s.id === id);
+    if (!existing) return;
+    const nowIso = new Date().toISOString();
+    const payload = sanitizeSkillPayload({
+      ...existing,
+      ...updates,
+      id,
+      updatedAt: nowIso,
+    });
+    try {
+      await setDoc(doc(db, 'skills', id), stripUndefined(payload));
+      await logAdminAction('Skill Updated', payload.title);
+      showToast(`Skill "${payload.title}" updated!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `skills/${id}`);
+    }
+  };
+
+  const deleteSkill = async (id: string) => {
+    if (!db) return;
+    const existing = skills.find((s) => s.id === id);
+    try {
+      await deleteDoc(doc(db, 'skills', id));
+      if (existing) await logAdminAction('Skill Deleted', existing.title);
+      showToast('Skill deleted from catalog.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `skills/${id}`);
+    }
+  };
+
+  // Workshops CRUD
+  const addWorkshop = async (
+    workshop: Omit<Workshop, 'id' | 'createdAt' | 'updatedAt' | 'registeredCount'>
+  ) => {
+    if (!db) return;
+    const id = `ws_${Date.now()}`;
+    const nowIso = new Date().toISOString();
+    const payload = sanitizeWorkshopPayload({
+      ...workshop,
+      id,
+      registeredCount: 0,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    try {
+      await setDoc(doc(db, 'workshops', id), stripUndefined(payload));
+      await logAdminAction('Workshop Added', payload.title, payload.schedule);
+      showToast(`Workshop "${payload.title}" scheduled!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `workshops/${id}`);
+    }
+  };
+
+  const updateWorkshop = async (id: string, updates: Partial<Workshop>) => {
+    if (!db) return;
+    const existing = workshops.find((w) => w.id === id);
+    if (!existing) return;
+    const nowIso = new Date().toISOString();
+    const payload = sanitizeWorkshopPayload({
+      ...existing,
+      ...updates,
+      id,
+      updatedAt: nowIso,
+    });
+    try {
+      await setDoc(doc(db, 'workshops', id), stripUndefined(payload));
+      await logAdminAction('Workshop Updated', payload.title);
+      showToast(`Workshop "${payload.title}" updated!`, 'success');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `workshops/${id}`);
+    }
+  };
+
+  const deleteWorkshop = async (id: string) => {
+    if (!db) return;
+    const existing = workshops.find((w) => w.id === id);
+    try {
+      await deleteDoc(doc(db, 'workshops', id));
+      if (existing) await logAdminAction('Workshop Deleted', existing.title);
+      showToast('Workshop deleted.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `workshops/${id}`);
+    }
+  };
+
+  const registerForWorkshop = async (
+    workshop: Workshop
+  ): Promise<{ success: boolean; message: string }> => {
+    if (!currentUser) {
+      showToast('Please log in as a student to register for this workshop.', 'error');
+      return { success: false, message: 'Please log in to register.' };
+    }
+    if (!db) {
+      showToast('Service is temporarily offline.', 'error');
+      return { success: false, message: 'Service offline.' };
+    }
+    try {
+      const curCount = workshop.registeredCount || 0;
+      if (workshop.capacity && curCount >= workshop.capacity) {
+        showToast('This workshop has reached maximum capacity.', 'info');
+        return { success: false, message: 'Workshop at capacity.' };
+      }
+      await updateDoc(doc(db, 'workshops', workshop.id), {
+        registeredCount: curCount + 1,
+        updatedAt: new Date().toISOString(),
+      });
+      showToast(`Registered for "${workshop.title}"! We look forward to seeing you.`, 'success');
+      return { success: true, message: 'Registration confirmed.' };
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Registration failed.';
+      showToast(errorMsg, 'error');
+      return { success: false, message: errorMsg };
+    }
+  };
+
+  // Instructor Proposals (requires admin approval before publishing)
+  const submitProposal = async (
+    proposal: Omit<
+      InstructorProposal,
+      'id' | 'status' | 'createdAt' | 'updatedAt' | 'instructorId' | 'instructorName' | 'instructorEmail'
+    >
+  ): Promise<{ success: boolean; message: string }> => {
+    if (!currentUser || (currentRole !== 'instructor' && currentRole !== 'admin')) {
+      showToast('You must be logged in as an instructor to submit a proposal.', 'error');
+      return { success: false, message: 'Instructor login required.' };
+    }
+    if (!db) {
+      showToast('Database connection offline.', 'error');
+      return { success: false, message: 'Database offline.' };
+    }
+
+    try {
+      const id = `prop_${Date.now()}`;
+      const nowIso = new Date().toISOString();
+      const payload = sanitizeProposalPayload({
+        ...proposal,
+        id,
+        instructorId: currentUser.uid,
+        instructorName: currentUser.name,
+        instructorEmail: currentUser.email,
+        status: 'pending_review',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      await setDoc(doc(db, 'proposals', id), stripUndefined(payload));
+      showToast('Proposal submitted successfully! An admin will review it shortly.', 'success');
+      return { success: true, message: 'Proposal submitted for review.' };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Proposal submission failed.';
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  };
+
+  const adminReviewProposal = async (
+    proposalId: string,
+    status: 'approved' | 'rejected',
+    adminNotes?: string
+  ) => {
+    if (!db || !isAdminVerified) return;
+    const target = proposals.find((p) => p.id === proposalId);
+    if (!target) return;
+    const nowIso = new Date().toISOString();
+    let approvedOfferingId: string | undefined = undefined;
+
+    try {
+      if (status === 'approved') {
+        if (target.type === 'course') {
+          approvedOfferingId = `course_inst_${Date.now()}`;
+          const newCourse: Course = sanitizeCoursePayload({
+            id: approvedOfferingId,
+            title: target.title,
+            slug: target.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 100),
+            shortDescription: target.description.slice(0, 200),
+            description: target.description,
+            price: target.proposedPrice,
+            categoryId: 'cat_web',
+            instructorId: target.instructorId,
+            level: 'All Levels',
+            language: 'Urdu & English',
+            thumbnail:
+              'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80',
+            status: 'published',
+            rating: 5.0,
+            ratingCount: 1,
+            studentsCount: 0,
+            durationHours: 15,
+            modulesCount: 1,
+            lessonsCount: 1,
+            isFeatured: false,
+            highlights: target.learningOutcomes || ['Practical project work', 'Direct mentor guidance'],
+            requirements: ['Prerequisites outlined by instructor'],
+            tags: ['Instructor Offering'],
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            modules: [],
+          });
+          await setDoc(doc(db, 'courses', approvedOfferingId), stripUndefined(newCourse));
+        } else {
+          approvedOfferingId = `ws_inst_${Date.now()}`;
+          const newWorkshop: Workshop = sanitizeWorkshopPayload({
+            id: approvedOfferingId,
+            title: target.title,
+            description: target.description,
+            schedule: target.scheduleProposal || 'Upcoming Weekend • Schedule to be announced',
+            duration: '3 Hours',
+            instructorId: target.instructorId,
+            instructorName: target.instructorName,
+            price: target.proposedPrice,
+            format: 'Live Online',
+            capacity: 40,
+            registeredCount: 0,
+            status: 'upcoming',
+            topics: target.learningOutcomes || ['Interactive masterclass'],
+            prerequisites: ['Basic enthusiasm and willingness to practice'],
+            isPlaceholder: false,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
+          await setDoc(doc(db, 'workshops', approvedOfferingId), stripUndefined(newWorkshop));
+        }
+      }
+
+      const finalOfferingId = approvedOfferingId ?? target.approvedOfferingId;
+      await updateDoc(doc(db, 'proposals', proposalId), stripUndefined({
+        status,
+        adminNotes: adminNotes ?? (status === 'approved' ? 'Approved and published.' : 'Needs revision.'),
+        ...(finalOfferingId ? { approvedOfferingId: finalOfferingId } : {}),
+        updatedAt: nowIso,
+      }));
+
+      await logAdminAction(
+        `Proposal ${status === 'approved' ? 'Approved' : 'Rejected'}`,
+        target.title,
+        `Instructor: ${target.instructorName} (${target.instructorEmail})`
+      );
+      showToast(
+        status === 'approved'
+          ? `Proposal approved and published to Services!`
+          : `Proposal marked as rejected.`,
+        'success'
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `proposals/${proposalId}`);
+    }
+  };
+
+  const deleteProposal = async (proposalId: string) => {
+    if (!db) return;
+    try {
+      await deleteDoc(doc(db, 'proposals', proposalId));
+      showToast('Proposal removed.', 'info');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `proposals/${proposalId}`);
+    }
+  };
+
+  // Revenue Sharing Settings (Configurable 10% to 15%)
+  const revenueSharePercent = Math.min(
+    15,
+    Math.max(10, Math.round(Number(siteSettings.revenueSharePercent) || 12))
+  );
+
+  const updateRevenueSharePercent = async (percent: number) => {
+    if (!db || !isAdminVerified) return;
+    const clamped = Math.min(15, Math.max(10, Math.round(percent)));
+    try {
+      await updateDoc(doc(db, 'siteSettings', 'main'), {
+        revenueSharePercent: clamped,
+      });
+      setSiteSettings((prev) => ({ ...prev, revenueSharePercent: clamped }));
+      await logAdminAction(
+        'Platform Revenue Share Updated',
+        `${clamped}%`,
+        `Instructor receives ${100 - clamped}%`
+      );
+      showToast(
+        `Revenue split updated: Platform ${clamped}% / Instructor ${100 - clamped}%`,
+        'success'
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, 'siteSettings/main');
+    }
+  };
+
+  const calculateSplit = useCallback(
+    (price: number) => {
+      return calculateRevenueSplit(price, revenueSharePercent);
+    },
+    [revenueSharePercent]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -1656,6 +2341,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentUser,
         currentRole,
         loginWithStudentCredentials,
+        loginAsInstructor,
         loginWithGoogle,
         loginAdminWithCredentials,
         logout,
@@ -1665,6 +2351,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addTeamMember,
         updateTeamMember,
         deleteTeamMember,
+        skills,
+        addSkill,
+        updateSkill,
+        deleteSkill,
+        workshops,
+        addWorkshop,
+        updateWorkshop,
+        deleteWorkshop,
+        registerForWorkshop,
+        proposals,
+        submitProposal,
+        adminReviewProposal,
+        deleteProposal,
+        revenueSharePercent,
+        updateRevenueSharePercent,
+        calculateSplit,
         courses,
         instructors,
         categories,
@@ -1725,6 +2427,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteReview,
         studentsList,
         toggleBlockStudent,
+        adminApproveInstructor,
         adminGrantCourseAccess,
         adminRevokeEnrollment,
         toast,

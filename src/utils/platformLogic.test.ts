@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   AUTHORIZED_ADMIN_EMAILS,
   isAuthorizedAdminEmail,
+  calculateRevenueSplit,
   getCourseAccessState,
   calculateCartTotals,
   validateCouponEligibility,
@@ -11,23 +12,70 @@ import {
   computeCourseProgress,
   sanitizeNewsPayload,
   sanitizeTeamMemberPayload,
+  sanitizeSkillPayload,
+  sanitizeWorkshopPayload,
+  sanitizeProposalPayload,
+  sanitizePublicInstructorPayload,
+  mergePublicInstructors,
+  getInstructorOfferings,
   resolveFirebaseRuntimeConfig,
   isFirestoreOfflineError,
 } from './platformLogic.ts';
 import { parseVideoSource } from './videoUrlParser.ts';
 import type { Coupon, CustomLink, NewsUpdate } from '../types/index.ts';
 
-test('isAuthorizedAdminEmail grants access only to authorized admin emails', () => {
+test('isAuthorizedAdminEmail grants access only to the 5 authorized admin emails', () => {
   assert.equal(isAuthorizedAdminEmail('adminskilswap@gmail.com'), true);
   assert.equal(isAuthorizedAdminEmail('adminskillswap@gmail.com'), true);
+  assert.equal(isAuthorizedAdminEmail('adminakillswap@gmail.com'), true);
+  assert.equal(isAuthorizedAdminEmail('adminakillawap@gmail.com'), true);
+  assert.equal(isAuthorizedAdminEmail('bakhtawarxbeenish@gmail.com'), true);
   assert.equal(isAuthorizedAdminEmail('  ADMINSKILSWAP@GMAIL.COM '), true);
-  assert.equal(isAuthorizedAdminEmail('  ADMINSKILLSWAP@GMAIL.COM '), true);
+  assert.equal(isAuthorizedAdminEmail('  BAKHTAWARXBEENISH@GMAIL.COM '), true);
   assert.equal(isAuthorizedAdminEmail('student@gmail.com'), false);
   assert.equal(isAuthorizedAdminEmail('random@gmail.com'), false);
   assert.equal(isAuthorizedAdminEmail(''), false);
   assert.equal(isAuthorizedAdminEmail(null), false);
+  assert.equal(AUTHORIZED_ADMIN_EMAILS.length, 5);
   assert.ok(AUTHORIZED_ADMIN_EMAILS.includes('adminskilswap@gmail.com'));
   assert.ok(AUTHORIZED_ADMIN_EMAILS.includes('adminskillswap@gmail.com'));
+  assert.ok(AUTHORIZED_ADMIN_EMAILS.includes('adminakillswap@gmail.com'));
+  assert.ok(AUTHORIZED_ADMIN_EMAILS.includes('adminakillawap@gmail.com'));
+  assert.ok(AUTHORIZED_ADMIN_EMAILS.includes('bakhtawarxbeenish@gmail.com'));
+});
+
+test('calculateRevenueSplit strictly enforces 10% to 15% platform share and allocates rest to instructor', () => {
+  // Test default 12%
+  const res12 = calculateRevenueSplit(10000, 12);
+  assert.equal(res12.price, 10000);
+  assert.equal(res12.platformSharePercent, 12);
+  assert.equal(res12.instructorSharePercent, 88);
+  assert.equal(res12.platformFee, 1200);
+  assert.equal(res12.instructorEarnings, 8800);
+
+  // Test minimum 10%
+  const res10 = calculateRevenueSplit(8000, 10);
+  assert.equal(res10.platformSharePercent, 10);
+  assert.equal(res10.instructorSharePercent, 90);
+  assert.equal(res10.platformFee, 800);
+  assert.equal(res10.instructorEarnings, 7200);
+
+  // Test maximum 15%
+  const res15 = calculateRevenueSplit(8000, 15);
+  assert.equal(res15.platformSharePercent, 15);
+  assert.equal(res15.instructorSharePercent, 85);
+  assert.equal(res15.platformFee, 1200);
+  assert.equal(res15.instructorEarnings, 6800);
+
+  // Test clamping below 10% (e.g. 5% clamps to 10%)
+  const clampedLow = calculateRevenueSplit(5000, 5);
+  assert.equal(clampedLow.platformSharePercent, 10);
+  assert.equal(clampedLow.instructorSharePercent, 90);
+
+  // Test clamping above 15% (e.g. 25% clamps to 15%)
+  const clampedHigh = calculateRevenueSplit(5000, 25);
+  assert.equal(clampedHigh.platformSharePercent, 15);
+  assert.equal(clampedHigh.instructorSharePercent, 85);
 });
 
 test('getCourseAccessState keeps purchased course strictly locked until admin approves enrollment', () => {
@@ -272,4 +320,214 @@ test('sanitizeTeamMemberPayload preserves Data URLs and enforces schema bounds',
   assert.equal(sanitized.order, 2);
   assert.equal(sanitized.active, true);
 });
+
+test('sanitizeSkillPayload, sanitizeWorkshopPayload, and sanitizeProposalPayload enforce schema bounds', () => {
+  const skill = sanitizeSkillPayload({
+    id: 'skill_1',
+    title: 'S'.repeat(200),
+    category: 'Engineering',
+    description: 'Build modern TypeScript systems',
+    level: 'Intermediate',
+    competencies: ['React', '  ', 'Node.js'],
+    status: 'active',
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+  });
+  assert.equal(skill.title.length, 160);
+  assert.deepEqual(skill.competencies, ['React', 'Node.js']);
+  assert.equal(skill.status, 'active');
+
+  const workshop = sanitizeWorkshopPayload({
+    id: 'ws_1',
+    title: 'Live Architecture Studio',
+    price: -500,
+    format: 'Live Online',
+    status: 'upcoming',
+    registeredCount: -2,
+    isPlaceholder: true,
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+  });
+  assert.equal(workshop.price, 0);
+  assert.equal(workshop.registeredCount, 0);
+  assert.equal(workshop.isPlaceholder, true);
+  assert.equal(workshop.format, 'Live Online');
+
+  const proposal = sanitizeProposalPayload({
+    id: 'prop_1',
+    instructorId: 'inst_1',
+    instructorName: 'Hamza Sheikh',
+    instructorEmail: ' HAMZA@EXAMPLE.COM ',
+    type: 'workshop',
+    title: 'T'.repeat(250),
+    description: 'Detailed curriculum outline',
+    proposedPrice: 4500,
+    status: 'pending_review',
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+  });
+  assert.equal(proposal.title.length, 200);
+  assert.equal(proposal.instructorEmail, 'hamza@example.com');
+  assert.equal(proposal.type, 'workshop');
+  assert.equal(proposal.proposedPrice, 4500);
+});
+
+test('sanitizePublicInstructorPayload excludes PII and bounds public directory fields', () => {
+  const dirtyInput = {
+    id: 'uid_inst_99',
+    uid: 'uid_inst_99',
+    name: 'Engr. Hamza Sheikh',
+    title: 'Senior Systems Architect',
+    avatar: 'https://example.com/hamza.jpg',
+    bio: 'Teaching full-stack TypeScript & cloud engineering.',
+    skills: ['React', 'Node.js', '  '],
+    teachingSubjects: ['Full-Stack Web'],
+    experienceYears: 6.4,
+    approved: true,
+    rating: 6.2,
+    studentsCount: -10,
+    coursesCount: 2,
+    email: 'secret-personal@gmail.com',
+    phone: '+92-300-0000000',
+  } as unknown as Parameters<typeof sanitizePublicInstructorPayload>[0];
+
+  const clean = sanitizePublicInstructorPayload(dirtyInput);
+  assert.equal(clean.approved, true);
+  assert.equal(clean.rating, 5);
+  assert.equal(clean.studentsCount, 0);
+  assert.equal(clean.experienceYears, 6);
+  assert.deepEqual(clean.skills, ['React', 'Node.js']);
+  assert.equal('email' in clean, false);
+  assert.equal('phone' in clean, false);
+});
+
+test('mergePublicInstructors keeps only approved instructors visible to visitors and students', () => {
+  const seeds = [
+    {
+      id: 'inst_1',
+      name: 'Seed Approved',
+      title: 'Lead Engineer',
+      avatar: 'https://example.com/1.jpg',
+      bio: 'Bio 1',
+      approved: true,
+      rating: 4.9,
+      studentsCount: 100,
+      coursesCount: 2,
+    },
+  ];
+  const fromFirestore = [
+    {
+      id: 'uid_pending',
+      uid: 'uid_pending',
+      name: 'Unapproved Instructor',
+      title: 'Candidate',
+      avatar: 'https://example.com/2.jpg',
+      bio: 'Waiting review',
+      approved: false,
+      rating: 5,
+      studentsCount: 0,
+      coursesCount: 0,
+    },
+    {
+      id: 'uid_approved',
+      uid: 'uid_approved',
+      name: 'Approved Registered Instructor',
+      title: 'Verified Mentor',
+      avatar: 'https://example.com/3.jpg',
+      bio: 'Ready to teach',
+      approved: true,
+      rating: 5,
+      studentsCount: 12,
+      coursesCount: 1,
+    },
+  ];
+
+  const merged = mergePublicInstructors(seeds, fromFirestore);
+  assert.deepEqual(
+    merged.map((i) => i.id),
+    ['inst_1', 'uid_approved']
+  );
+});
+
+test('getInstructorOfferings matches published courses and active workshops for selected instructor', () => {
+  const inst = { id: 'uid_inst_1', uid: 'uid_inst_1', name: 'Bilal Mansoor' };
+  const sampleCourses = [
+    {
+      id: 'c1',
+      title: 'Published AI',
+      slug: 'published-ai',
+      description: 'Desc',
+      shortDescription: 'Short',
+      price: 5000,
+      categoryId: 'cat_ai',
+      instructorId: 'uid_inst_1',
+      level: 'Beginner' as const,
+      language: 'English',
+      thumbnail: '',
+      status: 'published' as const,
+      rating: 5,
+      ratingCount: 1,
+      studentsCount: 10,
+      durationHours: 10,
+      modulesCount: 1,
+      lessonsCount: 1,
+      modules: [],
+      highlights: [],
+      requirements: [],
+      tags: [],
+      createdAt: '',
+      updatedAt: '',
+    },
+    {
+      id: 'c2',
+      title: 'Draft Course',
+      slug: 'draft',
+      description: 'Desc',
+      shortDescription: 'Short',
+      price: 5000,
+      categoryId: 'cat_ai',
+      instructorId: 'uid_inst_1',
+      level: 'Beginner' as const,
+      language: 'English',
+      thumbnail: '',
+      status: 'draft' as const,
+      rating: 5,
+      ratingCount: 1,
+      studentsCount: 0,
+      durationHours: 10,
+      modulesCount: 1,
+      lessonsCount: 1,
+      modules: [],
+      highlights: [],
+      requirements: [],
+      tags: [],
+      createdAt: '',
+      updatedAt: '',
+    },
+  ];
+  const sampleWorkshops = [
+    {
+      id: 'ws_1',
+      title: 'AI Agents Live',
+      instructorId: 'inst_3',
+      instructorName: 'Bilal Mansoor (AI Lead)',
+      status: 'upcoming' as const,
+      createdAt: '',
+      updatedAt: '',
+    },
+    {
+      id: 'ws_cancelled',
+      title: 'Cancelled Session',
+      instructorId: 'uid_inst_1',
+      status: 'cancelled' as const,
+      createdAt: '',
+      updatedAt: '',
+    },
+  ];
+
+  const offerings = getInstructorOfferings(inst, sampleCourses, sampleWorkshops);
+  assert.deepEqual(offerings.courses.map((c) => c.id), ['c1']);
+  assert.deepEqual(offerings.workshops.map((w) => w.id), ['ws_1']);
+});
+
 

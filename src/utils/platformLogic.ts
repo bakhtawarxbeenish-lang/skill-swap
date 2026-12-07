@@ -8,16 +8,53 @@ import {
   Order,
   User,
   AdminProfile,
+  Instructor,
+  Skill,
+  Workshop,
+  InstructorProposal,
 } from '../types';
 
 export const AUTHORIZED_ADMIN_EMAILS = [
   'adminskilswap@gmail.com',
   'adminskillswap@gmail.com',
+  'adminakillswap@gmail.com',
+  'adminakillawap@gmail.com',
+  'bakhtawarxbeenish@gmail.com',
 ];
 
 export function isAuthorizedAdminEmail(email?: string | null): boolean {
   if (!email) return false;
   return AUTHORIZED_ADMIN_EMAILS.includes(email.trim().toLowerCase());
+}
+
+/**
+ * Calculates revenue split between platform and instructor.
+ * Requirement: The admin/platform share must be between 10% and 15%.
+ * The remaining percentage goes to the instructor.
+ */
+export function calculateRevenueSplit(
+  price: number,
+  platformSharePercent: number = 12
+): {
+  price: number;
+  platformSharePercent: number;
+  instructorSharePercent: number;
+  platformFee: number;
+  instructorEarnings: number;
+} {
+  const safePrice = Math.max(0, Number(price) || 0);
+  // Platform share is strictly clamped between 10% and 15%
+  const boundedPlatformPercent = Math.min(15, Math.max(10, Math.round(Number(platformSharePercent) || 12)));
+  const instructorPercent = 100 - boundedPlatformPercent;
+  const platformFee = Math.round((safePrice * boundedPlatformPercent) / 100);
+  const instructorEarnings = Math.max(0, safePrice - platformFee);
+  return {
+    price: safePrice,
+    platformSharePercent: boundedPlatformPercent,
+    instructorSharePercent: instructorPercent,
+    platformFee,
+    instructorEarnings,
+  };
 }
 
 export type CourseAccessStatus =
@@ -194,23 +231,109 @@ export function sanitizeNewsPayload(input: {
 
 export function sanitizeUserProfilePayload(user: User): User {
   const fallbackNow = new Date().toISOString();
+  const safeRole = user.role === 'admin' ? 'admin' : user.role === 'instructor' ? 'instructor' : 'student';
   return {
     uid: clampString(user.uid, 128),
-    name: clampString(user.name || 'SkillSwap Learner', 100),
+    name: clampString(user.name || (safeRole === 'instructor' ? 'SkillSwap Instructor' : 'SkillSwap Learner'), 100),
     email: clampString(user.email, 150).toLowerCase(),
     phone: clampString(user.phone || '', 30),
     photoURL: clampString(
-      user.photoURL || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+      user.photoURL ||
+        (safeRole === 'instructor'
+          ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'
+          : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80'),
       500
     ),
-    role: user.role === 'admin' ? 'admin' : 'student',
+    role: safeRole,
     ...(user.adminId ? { adminId: clampString(user.adminId, 80) } : {}),
     city: clampString(user.city || '', 100),
     country: clampString(user.country || '', 100),
-    bio: clampString(user.bio || '', 500),
+    bio: clampString(user.bio || (safeRole === 'instructor' ? 'SkillSwap Certified Instructor & Mentor' : ''), 500),
     blocked: Boolean(user.blocked),
     createdAt: clampString(user.createdAt || fallbackNow, 64),
     lastLogin: clampString(user.lastLogin || fallbackNow, 64),
+    ...(user.skills ? { skills: user.skills.slice(0, 20).map((s) => clampString(s, 60)) } : {}),
+    ...(user.experienceYears !== undefined ? { experienceYears: Math.max(0, Number(user.experienceYears) || 0) } : {}),
+    ...(user.teachingSubjects ? { teachingSubjects: user.teachingSubjects.slice(0, 15).map((s) => clampString(s, 60)) } : {}),
+    ...(user.instructorBio ? { instructorBio: clampString(user.instructorBio, 800) } : {}),
+    ...(user.approvedInstructor !== undefined ? { approvedInstructor: Boolean(user.approvedInstructor) } : {}),
+  };
+}
+
+export function sanitizeSkillPayload(input: Skill): Skill {
+  const nowIso = new Date().toISOString();
+  return {
+    id: clampString(input.id, 128),
+    title: clampString(input.title, 160),
+    category: clampString(input.category || 'Engineering', 100),
+    ...(input.description ? { description: clampString(input.description, 2000) } : {}),
+    ...(input.level ? { level: clampString(input.level, 50) } : {}),
+    ...(input.icon ? { icon: clampString(input.icon, 100) } : {}),
+    competencies: (input.competencies || []).slice(0, 30).map((k) => clampString(k, 120)).filter(Boolean),
+    status: input.status === 'archived' ? 'archived' : 'active',
+    ...(input.popular !== undefined ? { popular: Boolean(input.popular) } : {}),
+    ...(input.order !== undefined ? { order: Math.max(0, Number(input.order) || 1) } : {}),
+    createdAt: clampString(input.createdAt || nowIso, 64),
+    updatedAt: clampString(input.updatedAt || nowIso, 64),
+  };
+}
+
+export function sanitizeWorkshopPayload(input: Workshop): Workshop {
+  const nowIso = new Date().toISOString();
+  const allowedFormats: Workshop['format'][] = ['Live Online', 'In-Person', 'Hybrid', 'Recorded + Q&A'];
+  const safeFormat = input.format && allowedFormats.includes(input.format) ? input.format : 'Live Online';
+  const allowedStatuses: Workshop['status'][] = ['upcoming', 'completed', 'cancelled'];
+  const safeStatus = input.status && allowedStatuses.includes(input.status) ? input.status : 'upcoming';
+
+  return {
+    id: clampString(input.id, 128),
+    title: clampString(input.title, 200),
+    ...(input.description ? { description: clampString(input.description, 3000) } : {}),
+    ...(input.schedule ? { schedule: clampString(input.schedule, 200) } : {}),
+    ...(input.duration ? { duration: clampString(input.duration, 100) } : {}),
+    ...(input.instructorId ? { instructorId: clampString(input.instructorId, 128) } : {}),
+    instructorName: clampString(input.instructorName || 'SkillSwap Faculty', 120),
+    ...(input.price !== undefined ? { price: Math.max(0, Number(input.price) || 0) } : {}),
+    format: safeFormat,
+    ...(input.capacity !== undefined ? { capacity: Math.max(1, Number(input.capacity) || 40) } : {}),
+    registeredCount: Math.max(0, Number(input.registeredCount) || 0),
+    status: safeStatus,
+    topics: (input.topics || []).slice(0, 30).map((t) => clampString(t, 200)).filter(Boolean),
+    prerequisites: (input.prerequisites || []).slice(0, 20).map((p) => clampString(p, 200)).filter(Boolean),
+    ...(input.isPlaceholder !== undefined ? { isPlaceholder: Boolean(input.isPlaceholder) } : {}),
+    createdAt: clampString(input.createdAt || nowIso, 64),
+    updatedAt: clampString(input.updatedAt || nowIso, 64),
+  };
+}
+
+export function sanitizeProposalPayload(input: InstructorProposal): InstructorProposal {
+  const nowIso = new Date().toISOString();
+  const allowedStatuses: InstructorProposal['status'][] = ['pending_review', 'approved', 'rejected'];
+  const safeStatus = input.status && allowedStatuses.includes(input.status) ? input.status : 'pending_review';
+  return {
+    id: clampString(input.id, 128),
+    instructorId: clampString(input.instructorId, 128),
+    instructorName: clampString(input.instructorName || 'Instructor', 120),
+    instructorEmail: clampString(input.instructorEmail, 150).toLowerCase(),
+    type: input.type === 'workshop' ? 'workshop' : 'course',
+    title: clampString(input.title, 200),
+    description: clampString(input.description, 5000),
+    ...(input.targetAudience ? { targetAudience: clampString(input.targetAudience, 500) } : {}),
+    ...(input.learningOutcomes
+      ? {
+          learningOutcomes: input.learningOutcomes
+            .slice(0, 20)
+            .map((o) => clampString(o, 200))
+            .filter(Boolean),
+        }
+      : {}),
+    proposedPrice: Math.max(0, Number(input.proposedPrice) || 0),
+    ...(input.scheduleProposal ? { scheduleProposal: clampString(input.scheduleProposal, 300) } : {}),
+    status: safeStatus,
+    ...(input.adminNotes ? { adminNotes: clampString(input.adminNotes, 1000) } : {}),
+    ...(input.approvedOfferingId ? { approvedOfferingId: clampString(input.approvedOfferingId, 128) } : {}),
+    createdAt: clampString(input.createdAt || nowIso, 64),
+    updatedAt: clampString(input.updatedAt || nowIso, 64),
   };
 }
 
@@ -355,5 +478,104 @@ export function sanitizeTeamMemberPayload(input: {
     updatedAt: clampString(input.updatedAt || nowIso, 64),
   };
 }
+
+export function sanitizePublicInstructorPayload(input: Instructor): Instructor {
+  const nowIso = new Date().toISOString();
+  const fallbackAvatar =
+    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80';
+  return {
+    id: clampString(input.id, 128),
+    ...(input.uid ? { uid: clampString(input.uid, 128) } : {}),
+    name: clampString(input.name || 'SkillSwap Instructor', 100),
+    title: clampString(input.title || 'Certified SkillSwap Mentor', 120),
+    avatar: clampString(input.avatar || fallbackAvatar, 500),
+    bio: clampString(
+      input.bio || 'Industry practitioner and verified mentor on SkillSwap.',
+      800
+    ),
+    ...(input.skills
+      ? {
+          skills: input.skills
+            .slice(0, 20)
+            .map((s) => clampString(s, 60))
+            .filter(Boolean),
+        }
+      : {}),
+    ...(input.teachingSubjects
+      ? {
+          teachingSubjects: input.teachingSubjects
+            .slice(0, 15)
+            .map((s) => clampString(s, 60))
+            .filter(Boolean),
+        }
+      : {}),
+    ...(input.experienceYears !== undefined
+      ? { experienceYears: Math.max(0, Math.round(Number(input.experienceYears) || 0)) }
+      : {}),
+    approved: input.approved !== undefined ? Boolean(input.approved) : false,
+    rating: Number.isFinite(Number(input.rating))
+      ? Math.min(5, Math.max(0, Number(input.rating)))
+      : 5.0,
+    studentsCount: Math.max(0, Math.round(Number(input.studentsCount) || 0)),
+    coursesCount: Math.max(0, Math.round(Number(input.coursesCount) || 0)),
+    createdAt: clampString(input.createdAt || nowIso, 64),
+    updatedAt: clampString(input.updatedAt || nowIso, 64),
+  };
+}
+
+export function mergePublicInstructors(
+  initialInstructors: Instructor[],
+  firestorePublicInstructors: Instructor[]
+): Instructor[] {
+  const byId = new Map<string, Instructor>();
+  for (const seed of initialInstructors) {
+    if (seed.approved !== false) {
+      byId.set(seed.id, { ...seed, approved: true });
+    }
+  }
+  for (const docItem of firestorePublicInstructors) {
+    if (docItem.approved === true) {
+      byId.set(docItem.id, docItem);
+    } else if (docItem.approved === false) {
+      byId.delete(docItem.id);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+export function getInstructorOfferings(
+  instructor: Pick<Instructor, 'id' | 'uid' | 'name'>,
+  courses: Course[],
+  workshops: Workshop[]
+): { courses: Course[]; workshops: Workshop[] } {
+  const matchCourse = (c: Course) => {
+    if (c.status !== 'published') return false;
+    return (
+      c.instructorId === instructor.id ||
+      Boolean(instructor.uid && c.instructorId === instructor.uid)
+    );
+  };
+
+  const normalizedName = instructor.name.trim().toLowerCase();
+  const matchWorkshop = (w: Workshop) => {
+    if (w.status === 'cancelled') return false;
+    if (
+      w.instructorId === instructor.id ||
+      Boolean(instructor.uid && w.instructorId === instructor.uid)
+    ) {
+      return true;
+    }
+    if (normalizedName && w.instructorName) {
+      return w.instructorName.toLowerCase().includes(normalizedName);
+    }
+    return false;
+  };
+
+  return {
+    courses: courses.filter(matchCourse),
+    workshops: workshops.filter(matchWorkshop),
+  };
+}
+
 
 

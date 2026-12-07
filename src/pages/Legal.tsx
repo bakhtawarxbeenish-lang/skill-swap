@@ -13,11 +13,11 @@ export const Legal: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-8">
       {/* Navigation tabs between legal pages */}
-      <div className="flex items-center gap-2 p-1.5 rounded-full bg-[#F6F6F8] dark:bg-[#151517] w-fit mx-auto text-xs font-semibold">
+      <div className="flex items-center gap-2 p-1.5 rounded-full bg-[#E7F3F0] dark:bg-[#132220] border border-[#D0E5E0] dark:border-white/10 w-fit mx-auto text-xs font-semibold">
         <Link
           to="/privacy"
           className={`px-4 py-1.5 rounded-full transition-all ${
-            pageType === 'privacy' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            pageType === 'privacy' ? 'bg-[#0F4C45] text-white shadow-sm' : 'text-[#1E282A] dark:text-slate-300'
           }`}
         >
           Privacy Policy
@@ -25,7 +25,7 @@ export const Legal: React.FC = () => {
         <Link
           to="/terms"
           className={`px-4 py-1.5 rounded-full transition-all ${
-            pageType === 'terms' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            pageType === 'terms' ? 'bg-[#0F4C45] text-white shadow-sm' : 'text-[#1E282A] dark:text-slate-300'
           }`}
         >
           Terms of Service
@@ -33,35 +33,35 @@ export const Legal: React.FC = () => {
         <Link
           to="/refund"
           className={`px-4 py-1.5 rounded-full transition-all ${
-            pageType === 'refund' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            pageType === 'refund' ? 'bg-[#0F4C45] text-white shadow-sm' : 'text-[#1E282A] dark:text-slate-300'
           }`}
         >
           Refund & Payment Policy
         </Link>
       </div>
 
-      <div className="p-8 sm:p-12 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-6 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+      <div className="p-8 sm:p-12 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#132220] border border-[#D0E5E0] dark:border-white/10 space-y-6 text-xs sm:text-sm text-[#4B5B5E] dark:text-slate-300 leading-relaxed">
         {pageType === 'privacy' && (
           <>
-            <div className="flex items-center gap-3 pb-4 border-b border-slate-200/60 dark:border-white/5">
-              <ShieldCheck className="w-8 h-8 text-violet-600 shrink-0" />
+            <div className="flex items-center gap-3 pb-4 border-b border-[#D0E5E0] dark:border-white/5">
+              <ShieldCheck className="w-8 h-8 text-[#0F4C45] dark:text-[#2DD4BF] shrink-0" />
               <div>
-                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Privacy Policy</h1>
-                <p className="text-xs text-slate-500">Effective Date: November 2026</p>
+                <h1 className="text-2xl font-extrabold text-[#1E282A] dark:text-white">Privacy Policy</h1>
+                <p className="text-xs text-[#4B5B5E] dark:text-slate-400">Effective Date: November 2026</p>
               </div>
             </div>
 
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">1. Information We Collect</h2>
+            <h2 className="text-base font-bold text-[#1E282A] dark:text-white">1. Information We Collect</h2>
             <p>
               When creating an account, enrolling in a course, or submitting a payment screenshot, SkillSwap Academy collects your full name, email address, phone/WhatsApp number, city, and transaction reference details. Payment screenshots are securely stored in private storage rules accessible strictly by our authorized admin desk and you.
             </p>
 
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">2. Purpose of Data Processing</h2>
+            <h2 className="text-base font-bold text-[#1E282A] dark:text-white">2. Purpose of Data Processing</h2>
             <p>
               Your contact and transaction data is utilized solely to reconcile bank transfers, unlock digital curriculum access, generate verified course completion certificates, and deliver crucial syllabus updates.
             </p>
 
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">3. Zero Third-Party Advertising</h2>
+            <h2 className="text-base font-bold text-[#1E282A] dark:text-white">3. Zero Third-Party Advertising</h2>
             <p>
               We do not sell, rent, or trade your personal data with third-party advertisers or external telemarketing entities.
             </p>
@@ -70,11 +70,11 @@ export const Legal: React.FC = () => {
 
         {pageType === 'terms' && (
           <>
-            <div className="flex items-center gap-3 pb-4 border-b border-slate-200/60 dark:border-white/5">
-              <FileText className="w-8 h-8 text-violet-600 shrink-0" />
+            <div className="flex items-center gap-3 pb-4 border-b border-[#D0E5E0] dark:border-white/5">
+              <FileText className="w-8 h-8 text-[#0F4C45] dark:text-[#2DD4BF] shrink-0" />
               <div>
-                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Terms of Service</h1>
-                <p className="text-xs text-slate-500">Effective Date: November 2026</p>
+                <h1 className="text-2xl font-extrabold text-[#1E282A] dark:text-white">Terms of Service</h1>
+                <p className="text-xs text-[#4B5B5E] dark:text-slate-400">Effective Date: November 2026</p>
               </div>
             </div>
 

@@ -1,35 +1,36 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { CourseCard } from '../components/courses/CourseCard';
-import { Search, Filter, SlidersHorizontal, X, BookOpen, Layers } from 'lucide-react';
+import { Search, X, BookOpen } from 'lucide-react';
 
 export const Courses: React.FC = () => {
   const { courses, categories } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const selectedCategory = searchParams.get('category') || 'all';
-  const [searchQuery, setSearchQuery] = useState('');
+  const urlSearch = searchParams.get('search') || '';
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating'>('featured');
+
+  useEffect(() => {
+    setSearchQuery(urlSearch);
+  }, [urlSearch]);
 
   // Filter courses
   const filteredCourses = useMemo(() => {
     return courses.filter((c) => {
-      // Must be published unless admin
       if (c.status !== 'published') return false;
 
-      // Category filter
       if (selectedCategory !== 'all' && c.categoryId !== selectedCategory) {
         return false;
       }
 
-      // Level filter
       if (selectedLevel !== 'all' && c.level !== selectedLevel) {
         return false;
       }
 
-      // Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesTitle = c.title.toLowerCase().includes(query);
@@ -69,30 +70,30 @@ export const Courses: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
       {/* Page Title & Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-4 border-b border-slate-200/80 dark:border-white/10">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-4 border-b border-[#0F4C45]/15 dark:border-white/10">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#0F4C45] dark:text-[#FAF8F5] tracking-tight">
             Explore Masterclasses & Bootcamps
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+          <p className="text-sm text-[#1E282A]/75 dark:text-[#E7F3F0]/75 mt-1">
             Real-world practical curricula taught in Urdu & English with verifiable certifications.
           </p>
         </div>
 
         {/* Search Input */}
         <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#0F4C45]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search React, Figma, AI..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-full text-xs sm:text-sm bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+            className="w-full pl-10 pr-4 py-2.5 rounded-full text-xs sm:text-sm bg-[#E7F3F0]/60 dark:bg-[#121B1A] border border-[#0F4C45]/15 dark:border-white/10 text-[#1E282A] dark:text-[#FAF8F5] focus:outline-none focus:ring-2 focus:ring-[#0F4C45]"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0F4C45]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -101,15 +102,15 @@ export const Courses: React.FC = () => {
       </div>
 
       {/* Filters & Sorting Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10">
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-3xl bg-[#E7F3F0]/60 dark:bg-[#121B1A] border border-[#0F4C45]/15 dark:border-white/10">
         {/* Category Pills */}
         <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           <button
             onClick={() => handleCategoryChange('all')}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
               selectedCategory === 'all'
-                ? 'bg-violet-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
+                ? 'bg-[#0F4C45] text-white shadow-sm'
+                : 'text-[#0F4C45] dark:text-[#E7F3F0] hover:bg-white/70 dark:hover:bg-white/10'
             }`}
           >
             All Tracks
@@ -120,8 +121,8 @@ export const Courses: React.FC = () => {
               onClick={() => handleCategoryChange(cat.id)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 selectedCategory === cat.id
-                  ? 'bg-violet-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
+                  ? 'bg-[#0F4C45] text-white shadow-sm'
+                  : 'text-[#0F4C45] dark:text-[#E7F3F0] hover:bg-white/70 dark:hover:bg-white/10'
               }`}
             >
               {cat.name}
@@ -131,11 +132,10 @@ export const Courses: React.FC = () => {
 
         {/* Level and Sort Dropdowns */}
         <div className="flex items-center gap-2">
-          {/* Level Filter */}
           <select
             value={selectedLevel}
             onChange={(e) => setSelectedLevel(e.target.value)}
-            className="px-3 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-black/40 border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className="px-3 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-black/40 border border-[#0F4C45]/15 dark:border-white/10 text-[#1E282A] dark:text-[#FAF8F5] focus:outline-none focus:ring-1 focus:ring-[#0F4C45]"
           >
             <option value="all">All Levels</option>
             <option value="Beginner">Beginner</option>
@@ -143,11 +143,10 @@ export const Courses: React.FC = () => {
             <option value="Advanced">Advanced</option>
           </select>
 
-          {/* Sort By */}
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
-            className="px-3 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-black/40 border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            onChange={(e) => setSortBy(e.target.value as 'featured' | 'price-asc' | 'price-desc' | 'rating')}
+            className="px-3 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-black/40 border border-[#0F4C45]/15 dark:border-white/10 text-[#1E282A] dark:text-[#FAF8F5] focus:outline-none focus:ring-1 focus:ring-[#0F4C45]"
           >
             <option value="featured">Featured First</option>
             <option value="rating">Highest Rated</option>
@@ -165,12 +164,12 @@ export const Courses: React.FC = () => {
           ))}
         </div>
       ) : (
-        <div className="p-16 text-center rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-dashed border-slate-300 dark:border-white/10 space-y-3">
-          <BookOpen className="w-12 h-12 text-slate-400 mx-auto" />
-          <h3 className="text-lg font-bold text-slate-800 dark:text-white">
+        <div className="p-16 text-center rounded-3xl bg-[#E7F3F0]/50 dark:bg-[#121B1A] border border-dashed border-[#0F4C45]/25 space-y-3">
+          <BookOpen className="w-12 h-12 text-[#0F4C45] mx-auto opacity-70" />
+          <h3 className="text-lg font-bold text-[#0F4C45] dark:text-[#FAF8F5]">
             No courses found
           </h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          <p className="text-xs text-[#1E282A]/70 dark:text-[#E7F3F0]/70 max-w-sm mx-auto">
             Try adjusting your search query or reset the track filter to see all masterclasses.
           </p>
           <button
@@ -179,7 +178,7 @@ export const Courses: React.FC = () => {
               setSelectedLevel('all');
               handleCategoryChange('all');
             }}
-            className="px-4 py-2 rounded-full text-xs font-semibold bg-violet-600 text-white"
+            className="px-4 py-2 rounded-full text-xs font-semibold bg-[#0F4C45] text-white"
           >
             Reset Filters
           </button>

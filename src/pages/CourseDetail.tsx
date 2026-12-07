@@ -52,8 +52,8 @@ export const CourseDetail: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-4">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Course Not Found</h2>
         <p className="text-sm text-slate-500">The requested masterclass could not be located.</p>
-        <Link to="/courses" className="px-5 py-2.5 rounded-full bg-violet-600 text-white text-xs font-semibold inline-block">
-          Browse All Courses
+        <Link to="/services" className="px-5 py-2.5 rounded-full bg-[#0F4C45] text-white text-xs font-semibold inline-block">
+          Browse All Services
         </Link>
       </div>
     );
@@ -108,61 +108,61 @@ export const CourseDetail: React.FC = () => {
           {/* Header Info */}
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-violet-600/10 text-violet-700 dark:text-violet-300">
+              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-[#E7F3F0] dark:bg-[#0F4C45]/30 text-[#0F4C45] dark:text-[#2DD4BF]">
                 {category?.name || 'Technology'}
               </span>
-              <span className="px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+              <span className="px-3 py-1 rounded-full text-xs font-medium bg-[#E7F3F0]/65 dark:bg-white/10 text-[#1E282A] dark:text-slate-300">
                 Level: {course.level}
               </span>
-              <span className="px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+              <span className="px-3 py-1 rounded-full text-xs font-medium bg-[#E7F3F0]/65 dark:bg-white/10 text-[#1E282A] dark:text-slate-300">
                 Language: {course.language}
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-[#1E282A] dark:text-white tracking-tight leading-tight">
               {course.title}
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-sm sm:text-base text-[#4B5B5E] dark:text-slate-300 leading-relaxed">
               {course.description}
             </p>
 
             {/* Ratings and Stats strip */}
-            <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-slate-600 dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-[#4B5B5E] dark:text-slate-300">
               <div className="flex items-center gap-1.5 font-bold text-amber-500">
                 <Star className="w-4 h-4 fill-current" />
                 <span>{course.rating.toFixed(1)}</span>
                 <span className="text-slate-400 font-normal">({course.ratingCount} student reviews)</span>
               </div>
               <div className="flex items-center gap-1">
-                <Users className="w-4 h-4 text-violet-500" />
+                <Users className="w-4 h-4 text-[#0F4C45] dark:text-[#2DD4BF]" />
                 <span>{course.studentsCount.toLocaleString()} enrolled learners</span>
               </div>
               <div className="flex items-center gap-1">
-                <Clock className="w-4 h-4 text-sky-500" />
+                <Clock className="w-4 h-4 text-[#14B8A6]" />
                 <span>{course.durationHours} hours on-demand video</span>
               </div>
             </div>
 
             {/* Instructor badge */}
-            <div className="flex items-center gap-3 pt-3 border-t border-slate-200/80 dark:border-white/10">
+            <div className="flex items-center gap-3 pt-3 border-t border-[#D0E5E0] dark:border-white/10">
               <img
                 src={instructor?.avatar}
                 alt={instructor?.name}
-                className="w-11 h-11 rounded-full object-cover ring-2 ring-violet-500/20"
+                className="w-11 h-11 rounded-full object-cover ring-2 ring-[#14B8A6]/35"
               />
               <div>
-                <div className="text-xs text-slate-400">Created by Lead Instructor</div>
-                <div className="font-bold text-sm text-slate-900 dark:text-white">{instructor?.name}</div>
-                <div className="text-[11px] text-slate-500">{instructor?.title}</div>
+                <div className="text-xs text-[#4B5B5E] dark:text-slate-400">Created by Lead Instructor</div>
+                <div className="font-bold text-sm text-[#1E282A] dark:text-white">{instructor?.name}</div>
+                <div className="text-[11px] text-[#4B5B5E] dark:text-slate-400">{instructor?.title}</div>
               </div>
             </div>
           </div>
 
           {/* Highlights & What you will learn */}
-          <div className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-4">
-            <h3 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
-              <Award className="w-5 h-5 text-violet-600" />
+          <div className="p-6 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#132220] border border-[#D0E5E0] dark:border-white/10 space-y-4">
+            <h3 className="font-extrabold text-base text-[#1E282A] dark:text-white flex items-center gap-2">
+              <Award className="w-5 h-5 text-[#0F4C45] dark:text-[#2DD4BF]" />
               <span>What You Will Master</span>
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -195,14 +195,14 @@ export const CourseDetail: React.FC = () => {
                   return (
                     <div
                       key={mod.id}
-                      className="rounded-2xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 overflow-hidden"
+                      className="rounded-2xl bg-[#E7F3F0]/65 dark:bg-[#132220] border border-[#D0E5E0] dark:border-white/10 overflow-hidden"
                     >
                       <button
                         onClick={() => toggleModule(mod.id)}
-                        className="w-full px-5 py-4 text-left flex items-center justify-between font-bold text-sm text-slate-900 dark:text-white hover:bg-slate-200/40 dark:hover:bg-white/5 transition-colors"
+                        className="w-full px-5 py-4 text-left flex items-center justify-between font-bold text-sm text-[#1E282A] dark:text-white hover:bg-[#E7F3F0] dark:hover:bg-white/5 transition-colors"
                       >
                         <div className="flex items-center gap-2.5">
-                          <span className="w-6 h-6 rounded-full bg-violet-600/10 text-violet-700 dark:text-violet-300 text-xs flex items-center justify-center font-bold">
+                          <span className="w-6 h-6 rounded-full bg-[#0F4C45]/10 text-[#0F4C45] dark:text-[#2DD4BF] text-xs flex items-center justify-center font-bold">
                             {modIdx + 1}
                           </span>
                           <span>{mod.title}</span>
@@ -214,7 +214,7 @@ export const CourseDetail: React.FC = () => {
                       </button>
 
                       {isOpen && (
-                        <div className="divide-y divide-slate-200/60 dark:divide-white/5 border-t border-slate-200/60 dark:border-white/5 bg-white/40 dark:bg-black/20">
+                        <div className="divide-y divide-[#D0E5E0] dark:divide-white/5 border-t border-[#D0E5E0] dark:border-white/5 bg-white/60 dark:bg-black/20">
                           {mod.lessons?.map((les) => {
                             const canPreview = les.isFreePreview || enrolled;
                             return (
@@ -224,21 +224,21 @@ export const CourseDetail: React.FC = () => {
                               >
                                 <div className="flex items-center gap-3">
                                   {canPreview ? (
-                                    <PlayCircle className="w-4 h-4 text-emerald-500 shrink-0" />
+                                    <PlayCircle className="w-4 h-4 text-[#14B8A6] shrink-0" />
                                   ) : (
                                     <Lock className="w-4 h-4 text-slate-400 shrink-0" />
                                   )}
                                   <div>
-                                    <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                                    <div className="font-semibold text-[#1E282A] dark:text-white flex items-center gap-2 flex-wrap">
                                       <span>{les.title}</span>
                                       {les.isFreePreview && (
-                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#14B8A6]/15 text-[#0F4C45] dark:text-[#2DD4BF]">
                                           Free Preview
                                         </span>
                                       )}
                                     </div>
                                     {les.notes && (
-                                      <div className="text-[11px] text-slate-500 mt-0.5">{les.notes}</div>
+                                      <div className="text-[11px] text-[#4B5B5E] dark:text-slate-400 mt-0.5">{les.notes}</div>
                                     )}
                                   </div>
                                 </div>
@@ -248,7 +248,7 @@ export const CourseDetail: React.FC = () => {
                                   {canPreview && (
                                     <button
                                       onClick={() => setPreviewVideoUrl(les.videoUrl)}
-                                      className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-600/10 text-violet-700 dark:text-violet-300 hover:bg-violet-600/20 transition-all flex items-center gap-1"
+                                      className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0F4C45]/10 text-[#0F4C45] dark:text-[#2DD4BF] hover:bg-[#0F4C45]/20 transition-all flex items-center gap-1"
                                     >
                                       <PlayCircle className="w-3.5 h-3.5" /> Watch
                                     </button>
@@ -263,7 +263,7 @@ export const CourseDetail: React.FC = () => {
                   );
                 })
               ) : (
-                <div className="p-8 text-center text-xs text-slate-400 rounded-2xl bg-slate-50 dark:bg-white/5">
+                <div className="p-8 text-center text-xs text-slate-400 rounded-2xl bg-[#E7F3F0]/50 dark:bg-white/5">
                   Curriculum modules being updated by academic faculty.
                 </div>
               )}
@@ -271,10 +271,10 @@ export const CourseDetail: React.FC = () => {
           </div>
 
           {/* Student Reviews Section */}
-          <div className="space-y-6 pt-6 border-t border-slate-200/80 dark:border-white/10">
+          <div className="space-y-6 pt-6 border-t border-[#D0E5E0] dark:border-white/10">
             <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-violet-600" />
+              <h3 className="text-xl font-bold text-[#1E282A] dark:text-white flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-[#0F4C45] dark:text-[#2DD4BF]" />
                 <span>Student Reviews ({courseReviews.length})</span>
               </h3>
             </div>
@@ -283,7 +283,7 @@ export const CourseDetail: React.FC = () => {
               {courseReviews.map((rev) => (
                 <div
                   key={rev.id}
-                  className="p-5 rounded-2xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-3"
+                  className="p-5 rounded-2xl bg-[#E7F3F0]/65 dark:bg-[#132220] border border-[#D0E5E0] dark:border-white/10 space-y-3"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -315,13 +315,13 @@ export const CourseDetail: React.FC = () => {
             {enrolled && (
               <form
                 onSubmit={handleReviewSubmit}
-                className="p-5 rounded-2xl bg-violet-500/5 border border-violet-500/20 space-y-3"
+                className="p-5 rounded-2xl bg-[#E7F3F0]/65 dark:bg-[#132220] border border-[#14B8A6]/30 space-y-3"
               >
-                <div className="font-bold text-xs text-slate-900 dark:text-white">
+                <div className="font-bold text-xs text-[#1E282A] dark:text-white">
                   Add Your Verified Student Review
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500">Rating:</span>
+                  <span className="text-xs text-[#4B5B5E] dark:text-slate-400">Rating:</span>
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
@@ -338,12 +338,12 @@ export const CourseDetail: React.FC = () => {
                   onChange={(e) => setReviewComment(e.target.value)}
                   placeholder="Share your experience with the curriculum and pacing..."
                   rows={2}
-                  className="w-full p-3 rounded-xl text-xs bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                  className="w-full p-3 rounded-xl text-xs bg-white dark:bg-black/40 border border-slate-300 dark:border-white/10 focus:outline-none focus:ring-1 focus:ring-[#0F4C45]"
                   required
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
+                  className="px-4 py-2 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0B3B36] text-white shadow-sm"
                 >
                   Submit Review for Approval
                 </button>
@@ -354,7 +354,7 @@ export const CourseDetail: React.FC = () => {
 
         {/* Right Sticky Enrollment Card */}
         <div className="lg:col-span-4">
-          <div className="sticky top-28 rounded-3xl glass-panel p-6 border border-slate-200/80 dark:border-white/10 shadow-2xl space-y-6">
+          <div className="sticky top-28 rounded-3xl bg-[#E7F3F0]/80 dark:bg-[#132220] p-6 border border-[#D0E5E0] dark:border-white/10 shadow-2xl space-y-6">
             {/* Thumbnail / Video trigger */}
             <div
               onClick={() => course.introVideoUrl && setPreviewVideoUrl(course.introVideoUrl)}
@@ -366,7 +366,7 @@ export const CourseDetail: React.FC = () => {
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                <div className="w-12 h-12 rounded-full bg-white/90 text-violet-700 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                <div className="w-12 h-12 rounded-full bg-white/95 text-[#0F4C45] flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
                   <PlayCircle className="w-7 h-7" />
                 </div>
               </div>
@@ -378,7 +378,7 @@ export const CourseDetail: React.FC = () => {
             {/* Price section */}
             <div className="space-y-1">
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-slate-900 dark:text-white">
+                <span className="text-3xl font-extrabold text-[#1E282A] dark:text-white">
                   {formatPrice(course.discountPrice || course.price)}
                 </span>
                 {course.discountPrice && (
@@ -387,12 +387,12 @@ export const CourseDetail: React.FC = () => {
                   </span>
                 )}
                 {course.discountPrice && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ml-auto">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#14B8A6]/15 text-[#0F4C45] dark:text-[#2DD4BF] ml-auto">
                     Save {Math.round(((course.price - course.discountPrice) / course.price) * 100)}%
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#4B5B5E] dark:text-slate-400">
                 Course unlocks after admin approves your bank transfer / JazzCash receipt.
               </p>
             </div>
@@ -431,7 +431,7 @@ export const CourseDetail: React.FC = () => {
                 <>
                   <button
                     onClick={handleEnrollNow}
-                    className="w-full py-3.5 rounded-full font-bold text-sm bg-[#6750A4] hover:bg-violet-700 dark:bg-[#D0BCFF] dark:text-[#381E72] dark:hover:bg-violet-200 text-white shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
+                    className="w-full py-3.5 rounded-full font-bold text-sm bg-[#0F4C45] hover:bg-[#0B3B36] dark:bg-[#14B8A6] dark:text-[#042F2C] dark:hover:bg-[#2DD4BF] text-white shadow-lg shadow-[#0F4C45]/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.02]"
                   >
                     <ShoppingCart className="w-4 h-4" /> Enroll Now (Direct Bank/JazzCash)
                   </button>
@@ -441,8 +441,8 @@ export const CourseDetail: React.FC = () => {
                       onClick={() => addToCart(course)}
                       className={`flex-1 py-2.5 rounded-full font-semibold text-xs border transition-colors ${
                         inCart
-                          ? 'bg-violet-600/15 border-violet-500/30 text-violet-700 dark:text-violet-300'
-                          : 'border-slate-300 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-slate-200'
+                          ? 'bg-[#0F4C45]/10 border-[#0F4C45]/30 text-[#0F4C45] dark:text-[#2DD4BF]'
+                          : 'border-[#D0E5E0] dark:border-white/10 bg-white dark:bg-white/5 hover:bg-[#E7F3F0] dark:hover:bg-white/10 text-[#1E282A] dark:text-slate-200'
                       }`}
                     >
                       {inCart ? 'Already in Cart' : 'Add to Cart'}
@@ -450,7 +450,7 @@ export const CourseDetail: React.FC = () => {
 
                     <button
                       onClick={() => toggleWishlist(course.id)}
-                      className="w-10 h-10 rounded-full border border-slate-300 dark:border-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-rose-500 transition-colors"
+                      className="w-10 h-10 rounded-full border border-[#D0E5E0] dark:border-white/10 bg-white dark:bg-white/5 flex items-center justify-center text-[#1E282A] dark:text-slate-300 hover:text-rose-500 transition-colors"
                       title="Save to Wishlist"
                     >
                       <Heart className={`w-4 h-4 ${isSaved ? 'fill-rose-500 text-rose-500' : ''}`} />
@@ -461,9 +461,9 @@ export const CourseDetail: React.FC = () => {
             </div>
 
             {/* Guarantees list */}
-            <div className="pt-4 border-t border-slate-200/80 dark:border-white/10 space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
+            <div className="pt-4 border-t border-[#D0E5E0] dark:border-white/10 space-y-2.5 text-xs text-[#4B5B5E] dark:text-slate-300">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-[#14B8A6] shrink-0" />
                 <span>Verified by SkillSwap admin approval council</span>
               </div>
               <div className="flex items-center gap-2">
@@ -471,11 +471,11 @@ export const CourseDetail: React.FC = () => {
                 <span>Certificate of Completion included</span>
               </div>
               <div className="flex items-center gap-2">
-                <Video className="w-4 h-4 text-violet-500 shrink-0" />
+                <Video className="w-4 h-4 text-[#0F4C45] dark:text-[#2DD4BF] shrink-0" />
                 <span>Full lifetime access to inline video player</span>
               </div>
               <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-sky-500 shrink-0" />
+                <FileText className="w-4 h-4 text-[#14B8A6] shrink-0" />
                 <span>Downloadable code repositories &amp; project notes</span>
               </div>
             </div>

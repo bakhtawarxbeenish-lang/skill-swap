@@ -1,7 +1,7 @@
 import React from 'react';
 import { Order } from '../../types';
 import { useApp } from '../../context/AppContext';
-import { FileText, Printer, X, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import { FileText, Printer, X, CheckCircle } from 'lucide-react';
 
 interface InvoiceModalProps {
   order: Order;
@@ -29,8 +29,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
         {/* Top Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5">
           <div className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-violet-600" />
-            <span className="font-bold text-sm text-slate-800 dark:text-white">
+            <FileText className="w-5 h-5 text-[#0F4C45] dark:text-[#2DD4BF]" />
+            <span className="font-bold text-sm text-[#1E282A] dark:text-white">
               Official Order Receipt / Invoice
             </span>
           </div>
@@ -38,7 +38,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white shadow-sm transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#0F4C45] hover:bg-[#0B3B36] text-white shadow-sm transition-all"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print / PDF</span>
@@ -53,11 +53,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
         </div>
 
         {/* Invoice Printable Sheet */}
-        <div className="p-8 overflow-y-auto space-y-6 text-slate-800 dark:text-slate-100 text-xs sm:text-sm">
+        <div className="p-8 overflow-y-auto space-y-6 text-[#1E282A] dark:text-slate-100 text-xs sm:text-sm">
           {/* Brand header */}
           <div className="flex items-start justify-between border-b pb-6 border-slate-200 dark:border-slate-800">
             <div>
-              <div className="text-xl font-extrabold text-violet-700 dark:text-violet-400">
+              <div className="text-xl font-extrabold text-[#0F4C45] dark:text-[#2DD4BF]">
                 {siteSettings.siteName}
               </div>
               <p className="text-xs text-slate-500">Official Educational Course Receipt</p>
@@ -142,8 +142,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
           </div>
 
           {/* Verification note */}
-          <div className="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 text-violet-800 dark:text-violet-300 text-xs flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 shrink-0 text-violet-600" />
+          <div className="p-3 rounded-xl bg-[#E7F3F0] dark:bg-[#0F4C45]/30 text-[#0F4C45] dark:text-[#2DD4BF] text-xs flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 shrink-0 text-[#0F4C45] dark:text-[#2DD4BF]" />
             <span>
               This is a computer-generated tax receipt from {siteSettings.siteName || 'SkillSwap'} for manual bank transfer enrollment.
             </span>

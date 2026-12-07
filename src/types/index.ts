@@ -1,4 +1,4 @@
-export type UserRole = 'visitor' | 'student' | 'admin';
+export type UserRole = 'visitor' | 'student' | 'instructor' | 'admin';
 
 export interface AdminProfile {
   id: string;
@@ -28,6 +28,12 @@ export interface User {
   createdAt: string;
   lastLogin: string;
   bio?: string;
+  // Instructor specific fields
+  skills?: string[];
+  experienceYears?: number;
+  teachingSubjects?: string[];
+  instructorBio?: string;
+  approvedInstructor?: boolean;
 }
 
 export interface LessonResource {
@@ -68,13 +74,20 @@ export interface Category {
 
 export interface Instructor {
   id: string;
+  uid?: string;
   name: string;
   title: string;
   avatar: string;
   bio: string;
+  skills?: string[];
+  teachingSubjects?: string[];
+  experienceYears?: number;
+  approved?: boolean;
   rating: number;
   studentsCount: number;
   coursesCount: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Review {
@@ -229,6 +242,7 @@ export interface SiteSettings {
   paymentAssurance1?: string;
   paymentAssurance2?: string;
   customLinks?: CustomLink[];
+  revenueSharePercent?: number; // Admin share percentage (10% to 15%, default 12)
 }
 
 export interface AuditLog {
@@ -249,4 +263,68 @@ export interface CartItem {
   discountPrice?: number;
   thumbnail: string;
   instructorName: string;
+  itemType?: 'course' | 'workshop';
+}
+
+export interface Skill {
+  id: string;
+  title: string;
+  category: string;
+  description?: string;
+  level?: string;
+  icon?: string;
+  competencies: string[];
+  status: 'active' | 'archived';
+  popular?: boolean;
+  order?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Workshop {
+  id: string;
+  title: string;
+  description?: string;
+  schedule?: string;
+  duration?: string;
+  instructorId?: string;
+  instructorName?: string;
+  price?: number;
+  format?: 'Live Online' | 'In-Person' | 'Hybrid' | 'Recorded + Q&A';
+  capacity?: number;
+  registeredCount?: number;
+  status: 'upcoming' | 'completed' | 'cancelled';
+  topics?: string[];
+  prerequisites?: string[];
+  isPlaceholder?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ProposalStatus = 'pending_review' | 'approved' | 'rejected';
+
+export interface InstructorProposal {
+  id: string;
+  instructorId: string;
+  instructorName: string;
+  instructorEmail: string;
+  type: 'course' | 'workshop';
+  title: string;
+  description: string;
+  targetAudience?: string;
+  learningOutcomes?: string[];
+  proposedPrice: number;
+  scheduleProposal?: string;
+  status: ProposalStatus;
+  adminNotes?: string;
+  approvedOfferingId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RevenueSettings {
+  platformSharePercent: number; // between 10 and 15
+  instructorSharePercent: number;
+  updatedAt: string;
+  updatedBy: string;
 }

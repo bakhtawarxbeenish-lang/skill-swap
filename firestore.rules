@@ -39,7 +39,10 @@ service cloud.firestore {
         (
           request.auth.token.email in [
             'adminskilswap@gmail.com',
-            'adminskillswap@gmail.com'
+            'adminskillswap@gmail.com',
+            'adminakillswap@gmail.com',
+            'adminakillawap@gmail.com',
+            'bakhtawarxbeenish@gmail.com'
           ]
         )
       );
@@ -48,11 +51,11 @@ service cloud.firestore {
     // Validation Blueprints
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'name', 'email', 'role', 'createdAt', 'lastLogin']) &&
-        data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'photoURL', 'role', 'adminId', 'city', 'country', 'bio', 'blocked', 'createdAt', 'lastLogin']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'photoURL', 'role', 'adminId', 'city', 'country', 'bio', 'blocked', 'createdAt', 'lastLogin', 'skills', 'experienceYears', 'teachingSubjects', 'instructorBio', 'approvedInstructor']) &&
         data.uid is string && data.uid.size() <= 128 &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
         data.email is string && data.email.size() > 0 && data.email.size() <= 150 &&
-        data.role in ['student', 'admin'] &&
+        data.role in ['student', 'instructor', 'admin'] &&
         data.createdAt is string && data.createdAt.size() <= 64 &&
         data.lastLogin is string && data.lastLogin.size() <= 64 &&
         (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
@@ -61,7 +64,12 @@ service cloud.firestore {
         (!('city' in data) || (data.city is string && data.city.size() <= 100)) &&
         (!('country' in data) || (data.country is string && data.country.size() <= 100)) &&
         (!('bio' in data) || (data.bio is string && data.bio.size() <= 500)) &&
-        (!('blocked' in data) || data.blocked is bool);
+        (!('blocked' in data) || data.blocked is bool) &&
+        (!('skills' in data) || (data.skills is list && data.skills.size() <= 20)) &&
+        (!('experienceYears' in data) || data.experienceYears is number) &&
+        (!('teachingSubjects' in data) || (data.teachingSubjects is list && data.teachingSubjects.size() <= 15)) &&
+        (!('instructorBio' in data) || (data.instructorBio is string && data.instructorBio.size() <= 800)) &&
+        (!('approvedInstructor' in data) || data.approvedInstructor is bool);
     }
 
     function isValidCourse(data) {
@@ -199,7 +207,8 @@ service cloud.firestore {
           'siteName', 'supportEmail', 'supportPhone', 'whatsappNumber', 'whatsappMessage',
           'bankAccounts', 'heroHeadline', 'heroSubheadline', 'footerDescription',
           'twitterUrl', 'linkedinUrl', 'githubUrl', 'youtubeUrl', 'instagramUrl',
-          'copyrightText', 'paymentAssurance1', 'paymentAssurance2', 'customLinks'
+          'copyrightText', 'paymentAssurance1', 'paymentAssurance2', 'customLinks',
+          'revenueSharePercent'
         ]) &&
         data.siteName is string && data.siteName.size() <= 80 &&
         data.supportEmail is string && data.supportEmail.size() <= 150 &&
@@ -218,7 +227,80 @@ service cloud.firestore {
         (!('paymentAssurance1' in data) || (data.paymentAssurance1 is string && data.paymentAssurance1.size() <= 120)) &&
         (!('paymentAssurance2' in data) || (data.paymentAssurance2 is string && data.paymentAssurance2.size() <= 120)) &&
         (!('bankAccounts' in data) || (data.bankAccounts is list && data.bankAccounts.size() <= 20)) &&
-        (!('customLinks' in data) || (data.customLinks is list && data.customLinks.size() <= 30));
+        (!('customLinks' in data) || (data.customLinks is list && data.customLinks.size() <= 30)) &&
+        (!('revenueSharePercent' in data) || (data.revenueSharePercent is number && data.revenueSharePercent >= 10 && data.revenueSharePercent <= 15));
+    }
+
+    function isValidSkill(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'category', 'description', 'level', 'icon', 'competencies',
+          'status', 'popular', 'order', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 160 &&
+        data.category is string && data.category.size() <= 100 &&
+        data.status in ['active', 'archived'] &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        (!('level' in data) || (data.level is string && data.level.size() <= 50)) &&
+        (!('icon' in data) || (data.icon is string && data.icon.size() <= 100)) &&
+        (!('competencies' in data) || (data.competencies is list && data.competencies.size() <= 30)) &&
+        (!('popular' in data) || data.popular is bool) &&
+        (!('order' in data) || data.order is number);
+    }
+
+    function isValidWorkshop(data) {
+      return data.keys().hasAll(['id', 'title', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'schedule', 'duration', 'instructorId', 'instructorName',
+          'price', 'format', 'capacity', 'registeredCount', 'status', 'topics', 'prerequisites',
+          'isPlaceholder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        data.status in ['upcoming', 'completed', 'cancelled'] &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 3000)) &&
+        (!('schedule' in data) || (data.schedule is string && data.schedule.size() <= 200)) &&
+        (!('duration' in data) || (data.duration is string && data.duration.size() <= 100)) &&
+        (!('instructorId' in data) || (data.instructorId is string && data.instructorId.size() <= 128)) &&
+        (!('instructorName' in data) || (data.instructorName is string && data.instructorName.size() <= 120)) &&
+        (!('price' in data) || (data.price is number && data.price >= 0)) &&
+        (!('format' in data) || data.format in ['Live Online', 'In-Person', 'Hybrid', 'Recorded + Q&A']) &&
+        (!('capacity' in data) || data.capacity is number) &&
+        (!('registeredCount' in data) || data.registeredCount is number) &&
+        (!('topics' in data) || (data.topics is list && data.topics.size() <= 30)) &&
+        (!('prerequisites' in data) || (data.prerequisites is list && data.prerequisites.size() <= 20)) &&
+        (!('isPlaceholder' in data) || data.isPlaceholder is bool);
+    }
+
+    function isValidProposal(data) {
+      return data.keys().hasAll(['id', 'instructorId', 'instructorName', 'instructorEmail', 'type', 'title', 'description', 'proposedPrice', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'instructorId', 'instructorName', 'instructorEmail', 'type', 'title',
+          'description', 'targetAudience', 'learningOutcomes', 'proposedPrice',
+          'scheduleProposal', 'status', 'adminNotes', 'approvedOfferingId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() <= 128 &&
+        data.instructorId is string && data.instructorId.size() <= 128 &&
+        data.instructorName is string && data.instructorName.size() > 0 && data.instructorName.size() <= 120 &&
+        data.instructorEmail is string && data.instructorEmail.size() > 0 && data.instructorEmail.size() <= 150 &&
+        data.type in ['course', 'workshop'] &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() > 0 && data.description.size() <= 5000 &&
+        data.proposedPrice is number && data.proposedPrice >= 0 &&
+        data.status in ['pending_review', 'approved', 'rejected'] &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64 &&
+        (!('targetAudience' in data) || (data.targetAudience is string && data.targetAudience.size() <= 500)) &&
+        (!('learningOutcomes' in data) || (data.learningOutcomes is list && data.learningOutcomes.size() <= 20)) &&
+        (!('scheduleProposal' in data) || (data.scheduleProposal is string && data.scheduleProposal.size() <= 300)) &&
+        (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 1000)) &&
+        (!('approvedOfferingId' in data) || (data.approvedOfferingId is string && data.approvedOfferingId.size() <= 128));
     }
 
     function isValidAuditLog(data) {
@@ -249,6 +331,30 @@ service cloud.firestore {
         (!('email' in data) || (data.email is string && data.email.size() <= 150));
     }
 
+    function isValidPublicInstructor(data) {
+      return data.keys().hasAll(['id', 'name', 'title', 'avatar', 'bio', 'approved', 'rating', 'studentsCount', 'coursesCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'name', 'title', 'avatar', 'bio', 'skills',
+          'teachingSubjects', 'experienceYears', 'approved',
+          'rating', 'studentsCount', 'coursesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+        data.avatar is string && data.avatar.size() > 0 && data.avatar.size() <= 500 &&
+        data.bio is string && data.bio.size() > 0 && data.bio.size() <= 800 &&
+        data.approved is bool &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.studentsCount is number && data.studentsCount >= 0 &&
+        data.coursesCount is number && data.coursesCount >= 0 &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64 &&
+        (!('uid' in data) || (data.uid is string && data.uid.size() <= 128)) &&
+        (!('skills' in data) || (data.skills is list && data.skills.size() <= 20)) &&
+        (!('teachingSubjects' in data) || (data.teachingSubjects is list && data.teachingSubjects.size() <= 15)) &&
+        (!('experienceYears' in data) || (data.experienceYears is number && data.experienceYears >= 0));
+    }
+
     // Admins RBAC Registry
     match /admins/{adminUid} {
       allow get: if isOwner(adminUid) || isAdmin();
@@ -261,17 +367,28 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(userId) && isValidUser(incoming()) && (
         isAdmin() ||
-        (isOwner(userId) && incoming().uid == userId && incoming().role == 'student' && (!('blocked' in incoming()) || incoming().blocked == false))
+        (
+          isOwner(userId) &&
+          incoming().uid == userId &&
+          incoming().role in ['student', 'instructor'] &&
+          (!('blocked' in incoming()) || incoming().blocked == false) &&
+          (!('approvedInstructor' in incoming()) || incoming().approvedInstructor == false)
+        )
       );
       allow update: if isValidId(userId) && isValidUser(incoming()) && (
         isAdmin() ||
         (
           isOwner(userId) &&
           incoming().uid == existing().uid &&
-          incoming().role == existing().role &&
+          (incoming().role == existing().role || (existing().role == 'student' && incoming().role == 'instructor')) &&
           incoming().createdAt == existing().createdAt &&
           (!('blocked' in existing()) || incoming().blocked == existing().blocked) &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'photoURL', 'city', 'country', 'bio', 'lastLogin'])
+          (
+            (!('approvedInstructor' in incoming()) && !('approvedInstructor' in existing())) ||
+            (('approvedInstructor' in existing()) && incoming().approvedInstructor == existing().approvedInstructor) ||
+            incoming().approvedInstructor == false
+          ) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'photoURL', 'city', 'country', 'bio', 'lastLogin', 'role', 'skills', 'experienceYears', 'teachingSubjects', 'instructorBio'])
         )
       );
       allow delete: if isValidId(userId) && isAdmin();
@@ -377,6 +494,75 @@ service cloud.firestore {
       allow list: if resource.data.active == true || isAdmin();
       allow create, update: if isValidId(memberId) && isAdmin() && isValidTeamMember(incoming());
       allow delete: if isValidId(memberId) && isAdmin();
+    }
+
+    // Skills Catalog Collection
+    match /skills/{skillId} {
+      allow get: if isValidId(skillId) && (existing().status == 'active' || isAdmin());
+      allow list: if resource.data.status == 'active' || isAdmin();
+      allow create, update: if isValidId(skillId) && isAdmin() && isValidSkill(incoming());
+      allow delete: if isValidId(skillId) && isAdmin();
+    }
+
+    // Workshops Collection
+    match /workshops/{workshopId} {
+      allow get: if isValidId(workshopId) && (existing().status in ['upcoming', 'completed'] || isAdmin());
+      allow list: if resource.data.status in ['upcoming', 'completed'] || isAdmin();
+      allow create: if isValidId(workshopId) && isAdmin() && isValidWorkshop(incoming());
+      allow update: if isValidId(workshopId) && isValidWorkshop(incoming()) && (
+        isAdmin() ||
+        (
+          isSignedIn() &&
+          existing().status == 'upcoming' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['registeredCount', 'updatedAt']) &&
+          incoming().registeredCount == (existing().registeredCount + 1) &&
+          (!('capacity' in existing()) || incoming().registeredCount <= existing().capacity)
+        )
+      );
+      allow delete: if isValidId(workshopId) && isAdmin();
+    }
+
+    // Instructor Proposals Collection
+    match /proposals/{proposalId} {
+      allow get: if isValidId(proposalId) && ((isSignedIn() && existing().instructorId == request.auth.uid) || isAdmin());
+      allow list: if (isSignedIn() && resource.data.instructorId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(proposalId) && isSignedIn() && isValidProposal(incoming()) && (
+        isAdmin() ||
+        (incoming().instructorId == request.auth.uid && incoming().status == 'pending_review')
+      );
+      allow update: if isValidId(proposalId) && isValidProposal(incoming()) && (
+        isAdmin() ||
+        (
+          isSignedIn() &&
+          existing().instructorId == request.auth.uid &&
+          existing().status in ['pending_review', 'rejected'] &&
+          incoming().instructorId == existing().instructorId &&
+          incoming().status == 'pending_review' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'targetAudience', 'learningOutcomes', 'proposedPrice', 'scheduleProposal', 'type', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(proposalId) && (isAdmin() || (isSignedIn() && existing().instructorId == request.auth.uid && existing().status == 'pending_review'));
+    }
+
+    // Public Approved Instructors Directory (Strict Non-PII Collection)
+    match /publicInstructors/{instructorId} {
+      allow get: if isValidId(instructorId) && (existing().approved == true || (isSignedIn() && existing().uid == request.auth.uid) || isAdmin());
+      allow list: if resource.data.approved == true || (isSignedIn() && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create: if isValidId(instructorId) && isAdmin() && isValidPublicInstructor(incoming());
+      allow update: if isValidId(instructorId) && isValidPublicInstructor(incoming()) && (
+        isAdmin() ||
+        (
+          isSignedIn() &&
+          existing().uid == request.auth.uid &&
+          incoming().uid == existing().uid &&
+          incoming().approved == existing().approved &&
+          incoming().rating == existing().rating &&
+          incoming().studentsCount == existing().studentsCount &&
+          incoming().coursesCount == existing().coursesCount &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'title', 'avatar', 'bio', 'skills', 'teachingSubjects', 'experienceYears', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(instructorId) && isAdmin();
     }
   }
 }

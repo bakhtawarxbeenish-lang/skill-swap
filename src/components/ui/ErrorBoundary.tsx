@@ -52,7 +52,7 @@ export class ErrorBoundary extends React.Component<
             </div>
             <button
               onClick={() => window.location.reload()}
-              className="px-6 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-2 transition-colors"
+              className="px-6 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0B3B36] text-white inline-flex items-center gap-2 transition-colors"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Reload SkillSwap</span>

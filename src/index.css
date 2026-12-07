@@ -5,25 +5,46 @@
 @layer base {
   :root {
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --primary: #6750A4;
-    --primary-container: #EADDFF;
+    /* Color Theme:
+       Warm off-white (60%): #FAF8F5
+       Deep sea green (25%): #0F4C45
+       Soft seafoam green (10%): #E7F3F0
+       Mint green (3%): #14B8A6
+       Charcoal (2%): #1E282A
+    */
+    --bg-page: #FAF8F5;
+    --primary: #0F4C45;
+    --primary-hover: #0B3B36;
     --on-primary: #FFFFFF;
-    --surface: #F8F9FA;
-    --surface-variant: #E7E0EC;
-    --on-surface: #0F172A;
+    --seafoam: #E7F3F0;
+    --seafoam-border: #D0E5E0;
+    --mint: #14B8A6;
+    --charcoal: #1E282A;
+    --charcoal-muted: #4B5B5E;
+    --surface: #FFFFFF;
+    --surface-variant: #E7F3F0;
+    --on-surface: #1E282A;
   }
 
   .dark {
-    --primary: #D0BCFF;
-    --primary-container: #4F378B;
-    --on-primary: #381E72;
-    --surface: #121214;
-    --surface-variant: #2A2A2E;
-    --on-surface: #F8FAFC;
+    --bg-page: #0B1312;
+    --primary: #2DD4BF;
+    --primary-hover: #5EEAD4;
+    --on-primary: #042F2C;
+    --seafoam: #12211F;
+    --seafoam-border: #1E3834;
+    --mint: #2DD4BF;
+    --charcoal: #F1F5F5;
+    --charcoal-muted: #94A3B8;
+    --surface: #101B1A;
+    --surface-variant: #162624;
+    --on-surface: #F1F5F5;
   }
 
   body {
     font-family: var(--font-sans);
+    background-color: var(--bg-page);
+    color: var(--on-surface);
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 }
@@ -68,20 +89,20 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(103, 80, 164, 0.3);
+  background: rgba(15, 76, 69, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(103, 80, 164, 0.6);
+  background: rgba(15, 76, 69, 0.65);
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(208, 188, 255, 0.25);
+  background: rgba(45, 212, 191, 0.3);
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(208, 188, 255, 0.5);
+  background: rgba(45, 212, 191, 0.6);
 }
 
 /* Enhanced Animations & High-Speed Micro-Interactions */

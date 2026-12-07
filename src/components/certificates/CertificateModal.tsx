@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Course, User } from '../../types';
-import { Award, Download, Printer, X, CheckCircle, ShieldCheck } from 'lucide-react';
+import { Award, Printer, X, CheckCircle, ShieldCheck } from 'lucide-react';
 
 interface CertificateModalProps {
   course: Course;
@@ -42,7 +42,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-violet-600 hover:bg-violet-700 text-white shadow-sm transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#0F4C45] hover:bg-[#0B3B36] text-white shadow-sm transition-all"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print / Save PDF</span>
@@ -60,47 +60,47 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
         <div className="p-6 overflow-y-auto flex items-center justify-center bg-slate-100 dark:bg-black/50">
           <div
             ref={certRef}
-            className="w-full max-w-3xl aspect-[1.414/1] bg-white text-slate-900 p-8 sm:p-12 rounded-2xl shadow-xl border-8 border-double border-violet-900/20 relative flex flex-col justify-between overflow-hidden"
+            className="w-full max-w-3xl aspect-[1.414/1] bg-[#FAF8F5] text-[#1E282A] p-8 sm:p-12 rounded-2xl shadow-xl border-8 border-double border-[#0F4C45]/25 relative flex flex-col justify-between overflow-hidden"
             style={{
-              backgroundImage: 'radial-gradient(circle at 50% 50%, rgba(103, 80, 164, 0.03) 0%, transparent 80%)',
+              backgroundImage: 'radial-gradient(circle at 50% 50%, rgba(15, 76, 69, 0.04) 0%, transparent 80%)',
             }}
           >
             {/* Elegant corner accents */}
-            <div className="absolute top-3 left-3 w-12 h-12 border-t-2 border-l-2 border-violet-800" />
-            <div className="absolute top-3 right-3 w-12 h-12 border-t-2 border-r-2 border-violet-800" />
-            <div className="absolute bottom-3 left-3 w-12 h-12 border-b-2 border-l-2 border-violet-800" />
-            <div className="absolute bottom-3 right-3 w-12 h-12 border-b-2 border-r-2 border-violet-800" />
+            <div className="absolute top-3 left-3 w-12 h-12 border-t-2 border-l-2 border-[#0F4C45]" />
+            <div className="absolute top-3 right-3 w-12 h-12 border-t-2 border-r-2 border-[#0F4C45]" />
+            <div className="absolute bottom-3 left-3 w-12 h-12 border-b-2 border-l-2 border-[#0F4C45]" />
+            <div className="absolute bottom-3 right-3 w-12 h-12 border-b-2 border-r-2 border-[#0F4C45]" />
 
             {/* Certificate Header */}
             <div className="text-center space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-100 text-violet-800 text-[11px] font-bold tracking-widest uppercase mb-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-violet-700" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E7F3F0] text-[#0F4C45] text-[11px] font-bold tracking-widest uppercase mb-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0F4C45]" />
                 SkillSwap Global Accreditation
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-widest text-slate-900 font-serif">
+              <h1 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-widest text-[#1E282A] font-serif">
                 Certificate of Completion
               </h1>
-              <p className="text-xs text-slate-500 uppercase tracking-widest">
+              <p className="text-xs text-[#4B5B5E] uppercase tracking-widest">
                 This is proudly and formally presented to
               </p>
             </div>
 
             {/* Recipient Name */}
-            <div className="text-center my-4 py-2 border-b-2 border-dashed border-violet-300 max-w-lg mx-auto w-full">
-              <span className="text-2xl sm:text-4xl font-serif font-black text-violet-950 tracking-wide">
+            <div className="text-center my-4 py-2 border-b-2 border-dashed border-[#0F4C45]/35 max-w-lg mx-auto w-full">
+              <span className="text-2xl sm:text-4xl font-serif font-black text-[#0F4C45] tracking-wide">
                 {user.name}
               </span>
             </div>
 
             {/* Achievement details */}
             <div className="text-center max-w-xl mx-auto space-y-2">
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#4B5B5E] leading-relaxed">
                 for successfully completing the rigorous syllabus, comprehensive practical assignments, and all instructional requirements for
               </p>
-              <h2 className="text-base sm:text-xl font-bold text-slate-900">
+              <h2 className="text-base sm:text-xl font-bold text-[#1E282A]">
                 {course.title}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#4B5B5E]">
                 Course Duration: {course.durationHours} Hours • Total Lessons: {course.lessonsCount} Modules & Hands-on Projects
               </p>
             </div>
@@ -109,10 +109,10 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
             <div className="pt-6 border-t border-slate-200 grid grid-cols-3 items-end text-xs">
               {/* Instructor signature */}
               <div className="text-center space-y-1">
-                <div className="font-serif italic text-base text-violet-900 font-bold border-b border-slate-300 pb-1">
+                <div className="font-serif italic text-base text-[#0F4C45] font-bold border-b border-slate-300 pb-1">
                   Dr. Shahmeer Ahmed
                 </div>
-                <div className="text-[10px] text-slate-500 uppercase">Lead Instructor</div>
+                <div className="text-[10px] text-[#4B5B5E] uppercase">Lead Instructor</div>
               </div>
 
               {/* Official SkillSwap Gold Seal */}
@@ -127,10 +127,10 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
 
               {/* Director signature */}
               <div className="text-center space-y-1">
-                <div className="font-serif italic text-base text-violet-900 font-bold border-b border-slate-300 pb-1">
+                <div className="font-serif italic text-base text-[#0F4C45] font-bold border-b border-slate-300 pb-1">
                   Bakhtawar Noor
                 </div>
-                <div className="text-[10px] text-slate-500 uppercase">Academic Director</div>
+                <div className="text-[10px] text-[#4B5B5E] uppercase">Academic Director</div>
               </div>
             </div>
 

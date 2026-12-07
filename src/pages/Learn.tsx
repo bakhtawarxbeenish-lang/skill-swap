@@ -86,7 +86,7 @@ export const Learn: React.FC = () => {
       particleCount: 80,
       spread: 70,
       origin: { y: 0.6 },
-      colors: ['#6750A4', '#D0BCFF', '#10B981', '#38BDF8'],
+      colors: ['#0F4C45', '#14B8A6', '#2DD4BF', '#E7F3F0'],
     });
 
     showToast(`Lesson "${activeLesson.title}" completed!`, 'success');
@@ -96,7 +96,7 @@ export const Learn: React.FC = () => {
     return (
       <div className="min-h-[60vh] flex items-center justify-center px-4 py-20">
         <div className="text-center space-y-3">
-          <div className="w-8 h-8 border-2 border-violet-600 border-t-transparent rounded-full animate-spin mx-auto" />
+          <div className="w-8 h-8 border-2 border-[#0F4C45] border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs text-slate-500">Verifying enrollment status...</p>
         </div>
       </div>
@@ -106,9 +106,9 @@ export const Learn: React.FC = () => {
   if (!course) {
     return (
       <div className="max-w-md mx-auto px-4 py-20 text-center space-y-4">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Course not found</h2>
-        <Link to="/courses" className="text-xs font-semibold text-violet-600 underline">
-          Browse Courses
+        <h2 className="text-xl font-bold text-[#1E282A] dark:text-white">Course not found</h2>
+        <Link to="/services" className="text-xs font-semibold text-[#0F4C45] dark:text-[#2DD4BF] underline">
+          Browse Services &amp; Courses
         </Link>
       </div>
     );
@@ -126,7 +126,7 @@ export const Learn: React.FC = () => {
                 ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
                 : accessState.status === 'rejected' || accessState.status === 'blocked'
                 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                : 'bg-violet-600/15 text-violet-600 dark:text-violet-400'
+                : 'bg-[#E7F3F0] text-[#0F4C45] dark:bg-[#0F4C45]/30 dark:text-[#2DD4BF]'
             }`}
           >
             {accessState.status === 'pending_approval' ? (
@@ -141,7 +141,7 @@ export const Learn: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#0F4C45] dark:text-[#2DD4BF]">
               {course.title}
             </div>
 
@@ -208,7 +208,7 @@ export const Learn: React.FC = () => {
               <>
                 <Link
                   to="/account"
-                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md flex items-center justify-center gap-2"
                 >
                   <LogIn className="w-4 h-4" /> Sign In to Customer Portal
                 </Link>
@@ -225,7 +225,7 @@ export const Learn: React.FC = () => {
               <>
                 <Link
                   to="/account?tab=orders"
-                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md"
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md"
                 >
                   Open My Orders &amp; Receipts
                 </Link>
@@ -240,15 +240,15 @@ export const Learn: React.FC = () => {
               <>
                 <Link
                   to={`/courses/${course.slug}`}
-                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md flex items-center justify-center gap-2"
                 >
                   <ShoppingCart className="w-4 h-4" /> Enroll to Unlock Course
                 </Link>
                 <Link
-                  to="/courses"
+                  to="/services"
                   className="w-full sm:w-auto px-6 py-3 rounded-full text-xs font-semibold border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
                 >
-                  Browse Catalog
+                  Browse Services
                 </Link>
               </>
             )}
@@ -312,7 +312,7 @@ export const Learn: React.FC = () => {
             className={`px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
               isCompleted
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                : 'bg-violet-600 hover:bg-violet-500 text-white'
+                : 'bg-[#0F4C45] hover:bg-[#14B8A6] text-white'
             }`}
           >
             <CheckCircle2 className="w-4 h-4" />
@@ -338,7 +338,7 @@ export const Learn: React.FC = () => {
               <button
                 onClick={() => setActiveTab('notes')}
                 className={`pb-3 -mb-3 shrink-0 transition-colors ${
-                  activeTab === 'notes' ? 'border-b-2 border-violet-500 text-white' : 'text-slate-400 hover:text-slate-200'
+                  activeTab === 'notes' ? 'border-b-2 border-[#2DD4BF] text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 Lesson Notes &amp; Architecture
@@ -346,7 +346,7 @@ export const Learn: React.FC = () => {
               <button
                 onClick={() => setActiveTab('resources')}
                 className={`pb-3 -mb-3 shrink-0 transition-colors ${
-                  activeTab === 'resources' ? 'border-b-2 border-violet-500 text-white' : 'text-slate-400 hover:text-slate-200'
+                  activeTab === 'resources' ? 'border-b-2 border-[#2DD4BF] text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 Downloadable Resources ({activeLesson?.resources?.length || 0})
@@ -354,7 +354,7 @@ export const Learn: React.FC = () => {
               <button
                 onClick={() => setActiveTab('discussion')}
                 className={`pb-3 -mb-3 shrink-0 transition-colors ${
-                  activeTab === 'discussion' ? 'border-b-2 border-violet-500 text-white' : 'text-slate-400 hover:text-slate-200'
+                  activeTab === 'discussion' ? 'border-b-2 border-[#2DD4BF] text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 Q&amp;A Discussion
@@ -371,7 +371,7 @@ export const Learn: React.FC = () => {
                     'In this lesson, we break down core principles, state lifecycles, and optimal design patterns for enterprise web architecture.'}
                 </p>
                 <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 space-y-2">
-                  <div className="font-bold text-violet-400 text-xs uppercase tracking-wider">
+                  <div className="font-bold text-[#2DD4BF] text-xs uppercase tracking-wider">
                     Key Practical Takeaways
                   </div>
                   <ul className="list-disc list-inside space-y-1 text-slate-300 text-xs">
@@ -392,7 +392,7 @@ export const Learn: React.FC = () => {
                       className="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700 flex items-center justify-between text-xs"
                     >
                       <div className="flex items-center gap-3">
-                        <FileText className="w-5 h-5 text-violet-400" />
+                        <FileText className="w-5 h-5 text-[#2DD4BF]" />
                         <div>
                           <div className="font-semibold text-white">{res.title}</div>
                           <div className="text-[11px] text-slate-400">{res.size || 'External Link'}</div>
@@ -402,7 +402,7 @@ export const Learn: React.FC = () => {
                         href={res.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3.5 py-1.5 rounded-full bg-violet-600 hover:bg-violet-700 text-white font-semibold flex items-center gap-1 transition-colors"
+                        className="px-3.5 py-1.5 rounded-full bg-[#0F4C45] hover:bg-[#14B8A6] text-white font-semibold flex items-center gap-1 transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" /> Download
                       </a>
@@ -426,7 +426,7 @@ export const Learn: React.FC = () => {
                   <p className="text-slate-300">
                     Question: When using server-side actions, is it better to validate the slip file before passing to the storage bucket?
                   </p>
-                  <div className="pl-4 border-l-2 border-violet-500 pt-1 text-violet-300">
+                  <div className="pl-4 border-l-2 border-[#14B8A6] pt-1 text-[#2DD4BF]">
                     <strong>Dr. Shahmeer (Instructor):</strong> Yes! Validate mime-type and size limits (5MB) before committing.
                   </div>
                 </div>
@@ -449,7 +449,7 @@ export const Learn: React.FC = () => {
           <div className="divide-y divide-slate-800/80 flex-1">
             {course.modules?.map((mod) => (
               <div key={mod.id} className="py-2">
-                <div className="px-4 py-2 text-xs font-bold text-violet-400">
+                <div className="px-4 py-2 text-xs font-bold text-[#2DD4BF]">
                   {mod.title}
                 </div>
                 <div className="space-y-0.5">
@@ -462,7 +462,7 @@ export const Learn: React.FC = () => {
                         onClick={() => setActiveLessonId(les.id)}
                         className={`w-full px-4 py-2.5 text-left text-xs flex items-center justify-between transition-colors ${
                           isActive
-                            ? 'bg-violet-600/20 text-white border-l-4 border-violet-500 font-semibold'
+                            ? 'bg-[#0F4C45]/30 text-white border-l-4 border-[#14B8A6] font-semibold'
                             : 'text-slate-300 hover:bg-slate-800/60'
                         }`}
                       >

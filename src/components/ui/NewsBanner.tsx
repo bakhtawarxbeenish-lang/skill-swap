@@ -20,19 +20,19 @@ export const NewsBanner: React.FC = () => {
     <div
       role="region"
       aria-label="Latest News and Updates"
-      className="w-full bg-gradient-to-r from-[#583CA3] via-violet-600 to-indigo-600 text-white border-b border-white/15 px-3 sm:px-6 py-2 transition-all duration-300"
+      className="w-full bg-[#0F4C45] text-white border-b border-white/15 px-3 sm:px-6 py-2 transition-all duration-300"
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4 text-xs">
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2.5 gap-y-1.5 min-w-0 flex-1">
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[10px] font-extrabold uppercase tracking-wider shrink-0">
-            <Megaphone className="w-3 h-3 text-amber-300" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 border border-[#2DD4BF]/40 text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+            <Megaphone className="w-3 h-3 text-[#2DD4BF]" />
             <span>{current.badge || 'Update'}</span>
           </span>
 
           <div className="min-w-0 basis-full order-last sm:order-none sm:basis-auto sm:flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-2">
             <span className="font-bold leading-snug sm:truncate">{current.title}</span>
             <span className="hidden md:inline text-white/60">•</span>
-            <span className="hidden sm:inline text-[11px] sm:text-xs text-violet-100 truncate">{current.message}</span>
+            <span className="hidden sm:inline text-[11px] sm:text-xs text-[#E7F3F0] truncate">{current.message}</span>
           </div>
 
           {current.linkUrl && (
@@ -41,7 +41,7 @@ export const NewsBanner: React.FC = () => {
                 href={current.linkUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-violet-800 hover:bg-violet-50 font-bold text-[10px] sm:text-[11px] shrink-0 transition-transform hover:scale-105"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-[#0F4C45] hover:bg-[#E7F3F0] font-bold text-[10px] sm:text-[11px] shrink-0 transition-transform hover:scale-105"
               >
                 <span>{current.linkLabel || 'View'}</span>
                 <ArrowUpRight className="w-3 h-3" />
@@ -49,7 +49,7 @@ export const NewsBanner: React.FC = () => {
             ) : (
               <Link
                 to={current.linkUrl}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-violet-800 hover:bg-violet-50 font-bold text-[10px] sm:text-[11px] shrink-0 transition-transform hover:scale-105"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-[#0F4C45] hover:bg-[#E7F3F0] font-bold text-[10px] sm:text-[11px] shrink-0 transition-transform hover:scale-105"
               >
                 <span>{current.linkLabel || 'Explore'}</span>
                 <ArrowUpRight className="w-3 h-3" />

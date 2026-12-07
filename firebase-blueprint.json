@@ -10,12 +10,17 @@
         "email": { "type": "string", "maxLength": 150 },
         "phone": { "type": "string", "maxLength": 30 },
         "photoURL": { "type": "string", "maxLength": 500 },
-        "role": { "type": "string", "enum": ["student", "admin"] },
+        "role": { "type": "string", "enum": ["student", "instructor", "admin"] },
         "adminId": { "type": "string", "maxLength": 80 },
         "city": { "type": "string", "maxLength": 100 },
         "country": { "type": "string", "maxLength": 100 },
         "bio": { "type": "string", "maxLength": 500 },
         "blocked": { "type": "boolean" },
+        "skills": { "type": "array" },
+        "experienceYears": { "type": "number" },
+        "teachingSubjects": { "type": "array" },
+        "instructorBio": { "type": "string", "maxLength": 800 },
+        "approvedInstructor": { "type": "boolean" },
         "createdAt": { "type": "string", "maxLength": 64 },
         "lastLogin": { "type": "string", "maxLength": 64 }
       },
@@ -168,7 +173,8 @@
         "instagramUrl": { "type": "string", "maxLength": 300 },
         "copyrightText": { "type": "string", "maxLength": 200 },
         "paymentAssurance1": { "type": "string", "maxLength": 120 },
-        "paymentAssurance2": { "type": "string", "maxLength": 120 }
+        "paymentAssurance2": { "type": "string", "maxLength": 120 },
+        "revenueSharePercent": { "type": "number" }
       },
       "required": ["siteName", "supportEmail", "whatsappNumber"]
     },
@@ -205,6 +211,98 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "name", "roleTitle", "avatar", "order", "active", "createdAt", "updatedAt"]
+    },
+    "Skill": {
+      "title": "Skill",
+      "description": "Competency-based skill catalog item shown on Services",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "level": { "type": "string", "maxLength": 50 },
+        "icon": { "type": "string", "maxLength": 100 },
+        "competencies": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "popular": { "type": "boolean" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "title", "category", "status", "createdAt", "updatedAt"]
+    },
+    "Workshop": {
+      "title": "Workshop",
+      "description": "Live or upcoming workshop offering shown on Services",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "schedule": { "type": "string", "maxLength": 200 },
+        "duration": { "type": "string", "maxLength": 100 },
+        "instructorId": { "type": "string", "maxLength": 128 },
+        "instructorName": { "type": "string", "maxLength": 120 },
+        "price": { "type": "number" },
+        "format": { "type": "string", "enum": ["Live Online", "In-Person", "Hybrid", "Recorded + Q&A"] },
+        "capacity": { "type": "number" },
+        "registeredCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["upcoming", "completed", "cancelled"] },
+        "topics": { "type": "array" },
+        "prerequisites": { "type": "array" },
+        "isPlaceholder": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "title", "status", "createdAt", "updatedAt"]
+    },
+    "InstructorProposal": {
+      "title": "InstructorProposal",
+      "description": "Course or workshop proposal submitted by an instructor for admin review",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "instructorId": { "type": "string", "maxLength": 128 },
+        "instructorName": { "type": "string", "maxLength": 120 },
+        "instructorEmail": { "type": "string", "maxLength": 150 },
+        "type": { "type": "string", "enum": ["course", "workshop"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "targetAudience": { "type": "string", "maxLength": 500 },
+        "learningOutcomes": { "type": "array" },
+        "proposedPrice": { "type": "number" },
+        "scheduleProposal": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending_review", "approved", "rejected"] },
+        "adminNotes": { "type": "string", "maxLength": 1000 },
+        "approvedOfferingId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "instructorId", "instructorName", "instructorEmail", "type", "title", "description", "proposedPrice", "status", "createdAt", "updatedAt"]
+    },
+    "PublicInstructor": {
+      "title": "PublicInstructor",
+      "description": "Publicly readable verified/approved instructor directory card with strict PII isolation (no email/phone)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 120 },
+        "avatar": { "type": "string", "maxLength": 500 },
+        "bio": { "type": "string", "maxLength": 800 },
+        "skills": { "type": "array" },
+        "teachingSubjects": { "type": "array" },
+        "experienceYears": { "type": "number" },
+        "approved": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "studentsCount": { "type": "number" },
+        "coursesCount": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "name", "title", "avatar", "bio", "approved", "rating", "studentsCount", "coursesCount", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -238,7 +336,7 @@
     },
     "/siteSettings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteSettings" },
-      "description": "Global platform configuration, bank accounts, footer and custom links"
+      "description": "Global platform configuration, bank accounts, footer, revenue share and custom links"
     },
     "/auditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
@@ -247,6 +345,22 @@
     "/team/{memberId}": {
       "schema": { "$ref": "#/entities/TeamMember" },
       "description": "Admin-managed core team members for Customer Panel"
+    },
+    "/skills/{skillId}": {
+      "schema": { "$ref": "#/entities/Skill" },
+      "description": "Skills catalog displayed on Services page"
+    },
+    "/workshops/{workshopId}": {
+      "schema": { "$ref": "#/entities/Workshop" },
+      "description": "Workshops displayed on Services page"
+    },
+    "/proposals/{proposalId}": {
+      "schema": { "$ref": "#/entities/InstructorProposal" },
+      "description": "Instructor course/workshop proposals awaiting admin review"
+    },
+    "/publicInstructors/{instructorId}": {
+      "schema": { "$ref": "#/entities/PublicInstructor" },
+      "description": "Public non-PII profiles of approved instructors displayed in the Instructor directory"
     }
   }
 }

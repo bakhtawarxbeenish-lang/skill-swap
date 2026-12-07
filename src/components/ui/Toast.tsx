@@ -10,13 +10,13 @@ export const Toast: React.FC = () => {
   const icons = {
     success: <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />,
     error: <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" />,
-    info: <Info className="w-5 h-5 text-violet-500 shrink-0" />,
+    info: <Info className="w-5 h-5 text-[#14B8A6] shrink-0" />,
   };
 
   const borders = {
     success: 'border-emerald-500/30 bg-emerald-50/90 dark:bg-emerald-950/80 text-emerald-900 dark:text-emerald-100',
     error: 'border-rose-500/30 bg-rose-50/90 dark:bg-rose-950/80 text-rose-900 dark:text-rose-100',
-    info: 'border-violet-500/30 bg-violet-50/90 dark:bg-violet-950/80 text-violet-900 dark:text-violet-100',
+    info: 'border-[#14B8A6]/30 bg-[#E7F3F0]/95 dark:bg-[#0F4C45]/90 text-[#0F4C45] dark:text-white',
   };
 
   return (

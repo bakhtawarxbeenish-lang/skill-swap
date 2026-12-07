@@ -33,13 +33,13 @@ export const Contact: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-12">
       <div className="text-center max-w-2xl mx-auto space-y-3 pt-4">
-        <span className="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-violet-600/10 text-violet-700 dark:text-violet-300">
+        <span className="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[#E7F3F0] dark:bg-[#0F4C45]/30 text-[#0F4C45] dark:text-[#2DD4BF]">
           We Are Here to Help
         </span>
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-          Get in Touch with Admissions & Support
+        <h1 className="text-3xl sm:text-4xl font-black text-[#1E282A] dark:text-white tracking-tight">
+          Get in Touch with Admissions &amp; Support
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-xs sm:text-sm text-[#4B5B5E] dark:text-slate-400">
           Have questions about bank transfer confirmation, course curriculum, or corporate billing? Reach out directly via WhatsApp, email, or telephone.
         </p>
       </div>
@@ -47,21 +47,21 @@ export const Contact: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
         {/* Contact Info Cards */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-4">
-            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+          <div className="p-6 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#132220] border border-[#D0E5E0] dark:border-white/10 space-y-4">
+            <h3 className="font-extrabold text-base text-[#1E282A] dark:text-white">
               Direct Contact Channels
             </h3>
 
             <div className="space-y-4 text-xs">
-              <div className="flex items-start gap-3 text-slate-600 dark:text-slate-300">
-                <div className="w-9 h-9 rounded-xl bg-violet-600/10 text-violet-600 flex items-center justify-center shrink-0">
-                  <Mail className="w-4 h-4" />
+              <div className="flex items-start gap-3 text-[#4B5B5E] dark:text-slate-300">
+                <div className="w-9 h-9 rounded-xl bg-[#0F4C45] text-white flex items-center justify-center shrink-0">
+                  <Mail className="w-4 h-4 text-[#2DD4BF]" />
                 </div>
                 <div className="min-w-0">
                   <div className="text-[10px] text-slate-400 font-bold uppercase">Official Support Email</div>
                   <a
                     href={`mailto:${siteSettings.supportEmail}`}
-                    className="font-bold text-slate-900 dark:text-white text-sm hover:text-violet-600 break-all"
+                    className="font-bold text-[#1E282A] dark:text-white text-sm hover:text-[#0F4C45] dark:hover:text-[#2DD4BF] break-all"
                   >
                     {siteSettings.supportEmail}
                   </a>
@@ -110,9 +110,9 @@ export const Contact: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-6 rounded-3xl glass-panel border border-violet-500/20 text-xs text-slate-600 dark:text-slate-300 space-y-2">
-            <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-              <Clock className="w-4 h-4 text-violet-500" />
+          <div className="p-6 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#132220] border border-[#14B8A6]/30 text-xs text-[#4B5B5E] dark:text-slate-300 space-y-2">
+            <div className="flex items-center gap-2 font-bold text-[#1E282A] dark:text-white">
+              <Clock className="w-4 h-4 text-[#14B8A6]" />
               <span>Verification Desk Hours</span>
             </div>
             <p>
@@ -123,24 +123,24 @@ export const Contact: React.FC = () => {
 
         {/* Direct Email Dispatch Composer */}
         <div className="lg:col-span-7">
-          <div className="p-6 sm:p-8 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 shadow-sm space-y-6">
-            <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">
+          <div className="p-6 sm:p-8 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#132220] border border-[#D0E5E0] dark:border-white/10 shadow-sm space-y-6">
+            <h3 className="font-extrabold text-lg text-[#1E282A] dark:text-white">
               Compose Direct Email Inquiry
             </h3>
 
             {preparedMailto ? (
-              <div className="p-6 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 text-center space-y-4">
-                <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
-                <div className="font-bold text-sm text-emerald-900 dark:text-emerald-100">
+              <div className="p-6 rounded-2xl bg-white dark:bg-emerald-950/40 border border-[#14B8A6]/30 text-center space-y-4">
+                <CheckCircle2 className="w-10 h-10 text-[#14B8A6] mx-auto" />
+                <div className="font-bold text-sm text-[#1E282A] dark:text-emerald-100">
                   Inquiry Prepared for {siteSettings.supportEmail}
                 </div>
-                <p className="text-xs text-emerald-800 dark:text-emerald-200 max-w-md mx-auto">
+                <p className="text-xs text-[#4B5B5E] dark:text-emerald-200 max-w-md mx-auto">
                   Click below to open your email app with everything filled in, or message us directly on WhatsApp for fastest verification support.
                 </p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                   <a
                     href={preparedMailto}
-                    className="w-full sm:w-auto px-5 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0B3B36] text-white shadow-sm"
                   >
                     Open Email Client
                   </a>
@@ -219,7 +219,7 @@ export const Contact: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-full text-xs font-bold bg-[#6750A4] hover:bg-violet-700 text-white shadow-md flex items-center gap-2 transition-all hover:scale-105"
+                  className="px-6 py-3 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0B3B36] text-white shadow-md flex items-center gap-2 transition-all hover:scale-105"
                 >
                   <Send className="w-4 h-4" />
                   <span>Prepare Support Email</span>

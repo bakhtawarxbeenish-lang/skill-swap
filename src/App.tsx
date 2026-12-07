@@ -11,6 +11,8 @@ import { Toast } from './components/ui/Toast';
 import { Home } from './pages/Home';
 
 // Lazy-loaded routes for reduced initial bundle and rapid loading
+const Services = lazy(() => import('./pages/Services').then((m) => ({ default: m.Services })));
+const Instructor = lazy(() => import('./pages/Instructor').then((m) => ({ default: m.Instructor })));
 const Courses = lazy(() => import('./pages/Courses').then((m) => ({ default: m.Courses })));
 const CourseDetail = lazy(() => import('./pages/CourseDetail').then((m) => ({ default: m.CourseDetail })));
 const Cart = lazy(() => import('./pages/Cart').then((m) => ({ default: m.Cart })));
@@ -25,7 +27,7 @@ const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="min-h-[50vh] flex flex-col items-center justify-center p-8 space-y-3">
-    <div className="w-9 h-9 rounded-full border-3 border-violet-600/30 border-t-violet-600 animate-spin" />
+    <div className="w-9 h-9 rounded-full border-3 border-[#0F4C45]/30 border-t-[#0F4C45] animate-spin" />
     <span className="text-xs font-semibold text-slate-500 animate-pulse">Loading experience...</span>
   </div>
 );
@@ -36,7 +38,7 @@ const AppContent: React.FC = () => {
   const isAdminPage = location.pathname.startsWith('/admin');
 
   return (
-    <div className="flex flex-col min-h-screen bg-white dark:bg-[#0A0A0A] text-[#111111] dark:text-[#F2F2F2] transition-colors duration-200 overflow-x-hidden">
+    <div className="flex flex-col min-h-screen bg-[#FAF8F5] dark:bg-[#0D1514] text-[#1E282A] dark:text-[#E7F3F0] transition-colors duration-200 overflow-x-hidden">
       {/* Top Latest News & Announcement Bar (Hidden on admin and learn pages) */}
       {!isLearnPage && !isAdminPage && <NewsBanner />}
 
@@ -48,6 +50,8 @@ const AppContent: React.FC = () => {
         <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/services" element={<Services />} />
+            <Route path="/instructor" element={<Instructor />} />
             <Route path="/courses" element={<Courses />} />
             <Route path="/courses/:slug" element={<CourseDetail />} />
             <Route path="/cart" element={<Cart />} />

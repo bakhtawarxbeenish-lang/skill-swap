@@ -40,15 +40,19 @@ import {
   Upload,
   Image as ImageIcon,
   UserCheck,
+  Sparkles,
+  Calendar,
+  Percent,
+  CheckCircle2,
+  FileCheck,
 } from 'lucide-react';
-import { Order, NewsUpdate, CustomLink, AdminProfile } from '../types';
+import { Order, NewsUpdate, CustomLink, AdminProfile, Skill, Workshop } from '../types';
 
 export const Admin: React.FC = () => {
   const {
     currentUser,
     currentRole,
     loginAdminWithCredentials,
-    loginWithGoogle,
     logout,
     formatPrice,
     orders,
@@ -90,6 +94,7 @@ export const Admin: React.FC = () => {
     updateCustomLink,
     deleteCustomLink,
     toggleBlockStudent,
+    adminApproveInstructor,
     updateBankAccount,
     addBankAccount,
     deleteBankAccount,
@@ -97,6 +102,20 @@ export const Admin: React.FC = () => {
     addTeamMember,
     updateTeamMember,
     deleteTeamMember,
+    skills,
+    addSkill,
+    updateSkill,
+    deleteSkill,
+    workshops,
+    addWorkshop,
+    updateWorkshop,
+    deleteWorkshop,
+    proposals,
+    adminReviewProposal,
+    deleteProposal,
+    revenueSharePercent,
+    updateRevenueSharePercent,
+    calculateSplit,
     showToast,
   } = useApp();
 
@@ -109,8 +128,10 @@ export const Admin: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     | 'dashboard'
     | 'orders'
+    | 'proposals'
     | 'courses'
     | 'curriculum'
+    | 'services_manage'
     | 'customers'
     | 'coupons'
     | 'reviews'
@@ -135,6 +156,9 @@ export const Admin: React.FC = () => {
   // Manual student course grant selector per user
   const [grantCourseSelection, setGrantCourseSelection] = useState<Record<string, string>>({});
   const [studentSearch, setStudentSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState<
+    'all' | 'instructors' | 'pending_instructors' | 'students'
+  >('all');
 
   // Comprehensive Course Form State (Pictures, External Video Links, Details)
   const [showCourseModal, setShowCourseModal] = useState(false);
@@ -238,6 +262,37 @@ export const Admin: React.FC = () => {
   const [assurance2Input, setAssurance2Input] = useState(siteSettings.paymentAssurance2 || '');
   const [copyrightInput, setCopyrightInput] = useState(siteSettings.copyrightText || '');
 
+  // Proposals Review & Revenue Share State
+  const [proposalNotesMap, setProposalNotesMap] = useState<Record<string, string>>({});
+  const [draftSharePercent, setDraftSharePercent] = useState<number>(revenueSharePercent);
+
+  // Skills Management State
+  const [editingSkillId, setEditingSkillId] = useState<string | null>(null);
+  const [skillTitle, setSkillTitle] = useState('');
+  const [skillCategory, setSkillCategory] = useState('Engineering');
+  const [skillLevel, setSkillLevel] = useState('All Levels');
+  const [skillDesc, setSkillDesc] = useState('');
+  const [skillCompetencies, setSkillCompetencies] = useState('');
+  const [skillStatus, setSkillStatus] = useState<'active' | 'archived'>('active');
+
+  // Workshops Management State
+  const [editingWorkshopId, setEditingWorkshopId] = useState<string | null>(null);
+  const [wsTitle, setWsTitle] = useState('');
+  const [wsDesc, setWsDesc] = useState('');
+  const [wsSchedule, setWsSchedule] = useState('');
+  const [wsDuration, setWsDuration] = useState('3 Hours');
+  const [wsInstructorName, setWsInstructorName] = useState('Dr. Shahmeer Ahmed');
+  const [wsPrice, setWsPrice] = useState<number>(2000);
+  const [wsFormat, setWsFormat] = useState<'Live Online' | 'In-Person' | 'Hybrid' | 'Recorded + Q&A'>('Live Online');
+  const [wsCapacity, setWsCapacity] = useState<number>(40);
+  const [wsTopics, setWsTopics] = useState('');
+  const [wsStatus, setWsStatus] = useState<'upcoming' | 'completed' | 'cancelled'>('upcoming');
+  const [wsIsPlaceholder, setWsIsPlaceholder] = useState(false);
+
+  useEffect(() => {
+    setDraftSharePercent(revenueSharePercent);
+  }, [revenueSharePercent]);
+
   // Keep local form values synchronized when Firestore siteSettings update in real time
   useEffect(() => {
     setHeroHeadlineInput(siteSettings.heroHeadline || '');
@@ -284,15 +339,15 @@ export const Admin: React.FC = () => {
   if (!isAuthorizedAdmin) {
     return (
       <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 glass-panel border border-violet-500/30 shadow-2xl space-y-6 text-center">
-          <BrandLogo size="xl" className="mx-auto ring-8 ring-teal-500/10" />
+        <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#121B1A] border border-[#0F4C45]/20 shadow-2xl space-y-6 text-center">
+          <BrandLogo size="xl" className="mx-auto ring-8 ring-[#14B8A6]/15" />
 
           <div className="space-y-1">
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-2xl font-black tracking-tight text-[#0F4C45] dark:text-[#FAF8F5]">
               SkillSwap Admin Gate
             </h1>
-            <p className="text-xs text-slate-500">
-              Access restricted strictly to the verified SkillSwap administrator credentials.
+            <p className="text-xs text-[#1E282A]/70 dark:text-[#E7F3F0]/70">
+              Access restricted strictly to authorized SkillSwap administrator accounts.
             </p>
           </div>
 
@@ -304,7 +359,7 @@ export const Admin: React.FC = () => {
 
           <form onSubmit={handleAdminLogin} className="space-y-4 text-xs text-left">
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 font-bold mb-1.5">
+              <label className="block text-[#0F4C45] dark:text-[#E7F3F0] font-bold mb-1.5">
                 Admin Email
               </label>
               <input
@@ -313,12 +368,12 @@ export const Admin: React.FC = () => {
                 onChange={(e) => setAdminEmailInput(e.target.value)}
                 placeholder="name@example.com"
                 required
-                className="w-full p-3 rounded-xl bg-white dark:bg-black/50 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white font-mono focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                className="w-full p-3 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-[#0F4C45]/20 dark:border-white/10 text-[#1E282A] dark:text-white font-mono focus:ring-2 focus:ring-[#0F4C45] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 font-bold mb-1.5">
+              <label className="block text-[#0F4C45] dark:text-[#E7F3F0] font-bold mb-1.5">
                 Password
               </label>
               <input
@@ -327,14 +382,14 @@ export const Admin: React.FC = () => {
                 onChange={(e) => setAdminPasswordInput(e.target.value)}
                 placeholder="••••••••••••"
                 required
-                className="w-full p-3 rounded-xl bg-white dark:bg-black/50 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                className="w-full p-3 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-[#0F4C45]/20 dark:border-white/10 text-[#1E282A] dark:text-white focus:ring-2 focus:ring-[#0F4C45] focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={isAdminLoggingIn}
-              className="w-full py-3.5 rounded-full font-bold text-xs bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white shadow-lg shadow-violet-600/30 transition-all flex items-center justify-center gap-2 mt-2"
+              className="w-full py-3.5 rounded-full font-bold text-xs bg-[#0F4C45] hover:bg-[#0A3732] disabled:opacity-50 text-white shadow-lg shadow-[#0F4C45]/25 transition-all flex items-center justify-center gap-2 mt-2"
             >
               <KeyRound className="w-4 h-4" />
               <span>{isAdminLoggingIn ? 'Verifying Credentials...' : 'Sign In to Admin Panel'}</span>
@@ -530,23 +585,27 @@ export const Admin: React.FC = () => {
 
   const activeCurriculumCourse = courses.find((c) => c.id === selectedCourseForCurriculum) || courses[0];
 
+  const pendingProposalsCount = proposals.filter((p) => p.status === 'pending_review').length;
+
   const navGroups = [
     {
       heading: 'Overview',
       items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
     },
     {
-      heading: 'Orders & Users',
+      heading: 'Orders, Proposals & Users',
       items: [
         { id: 'orders', label: 'Orders & Approvals', icon: ShoppingBag, badge: underReviewOrders.length },
+        { id: 'proposals', label: 'Instructor Proposals', icon: FileCheck, badge: pendingProposalsCount },
         { id: 'customers', label: 'Users & Access', icon: Users, badge: studentsList.length },
       ],
     },
     {
-      heading: 'Courses & Videos',
+      heading: 'Services & Courses',
       items: [
         { id: 'courses', label: 'Courses & Media', icon: BookOpen },
         { id: 'curriculum', label: 'Curriculum & Videos', icon: Layers },
+        { id: 'services_manage', label: 'Skills & Workshops', icon: Calendar, badge: skills.length + workshops.length },
       ],
     },
     {
@@ -556,16 +615,28 @@ export const Admin: React.FC = () => {
         { id: 'reviews', label: 'Student Reviews', icon: MessageSquare, badge: reviews.filter((r) => !r.approved).length },
         { id: 'news_links', label: 'News & Custom Links', icon: Megaphone, badge: newsUpdates.filter((n) => n.active).length },
         { id: 'team', label: 'Core Team', icon: UserCheck, badge: adminTeam.filter((m) => m.active !== false).length },
-        { id: 'settings', label: 'Hero, Bank & Footer', icon: Settings },
+        { id: 'settings', label: 'Revenue, Bank & Storefront', icon: Settings },
         { id: 'audit', label: 'Security Audit Log', icon: ShieldCheck },
       ],
     },
   ];
 
   const filteredStudents = studentsList.filter((stu) => {
+    if (userRoleFilter === 'instructors' && stu.role !== 'instructor') return false;
+    if (
+      userRoleFilter === 'pending_instructors' &&
+      (stu.role !== 'instructor' || stu.approvedInstructor === true)
+    ) {
+      return false;
+    }
+    if (userRoleFilter === 'students' && stu.role === 'instructor') return false;
     if (!studentSearch.trim()) return true;
     const q = studentSearch.toLowerCase();
-    return stu.name.toLowerCase().includes(q) || stu.email.toLowerCase().includes(q);
+    return (
+      stu.name.toLowerCase().includes(q) ||
+      stu.email.toLowerCase().includes(q) ||
+      (stu.skills || []).some((sk) => sk.toLowerCase().includes(q))
+    );
   });
 
   const handleSelectTab = (tabId: string) => {
@@ -576,12 +647,12 @@ export const Admin: React.FC = () => {
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 sm:py-6">
       {/* Mobile / Tablet Compact Top Bar */}
-      <div className="lg:hidden mb-5 rounded-2xl p-3.5 glass-panel border border-violet-500/20 shadow-md flex items-center justify-between gap-3">
+      <div className="lg:hidden mb-5 rounded-2xl p-3.5 bg-white dark:bg-[#121B1A] border border-[#0F4C45]/20 shadow-md flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-            className="group w-10 h-10 rounded-xl bg-violet-600 hover:bg-violet-700 text-white flex items-center justify-center shadow-sm shrink-0 transition-colors"
+            className="group w-10 h-10 rounded-xl bg-[#0F4C45] hover:bg-[#0A3732] text-white flex items-center justify-center shadow-sm shrink-0 transition-colors"
             aria-label="Toggle Admin Sidebar"
             aria-expanded={mobileSidebarOpen}
           >
@@ -589,7 +660,7 @@ export const Admin: React.FC = () => {
           </button>
           <BrandLogo size="sm" />
           <div className="min-w-0">
-            <div className="text-sm font-black text-slate-900 dark:text-white truncate">
+            <div className="text-sm font-black text-[#0F4C45] dark:text-[#FAF8F5] truncate">
               SkillSwap Admin Control
             </div>
             <div className="text-[11px] text-slate-500 font-mono truncate">{currentUser?.email}</div>
@@ -610,18 +681,18 @@ export const Admin: React.FC = () => {
             mobileSidebarOpen ? 'block' : 'hidden'
           } lg:block w-full lg:w-64 xl:w-72 shrink-0 lg:sticky lg:top-24`}
         >
-          <div className="rounded-3xl glass-panel border border-violet-500/20 shadow-xl p-4 space-y-5">
+          <div className="rounded-3xl bg-white dark:bg-[#121B1A] border border-[#0F4C45]/15 shadow-xl p-4 space-y-5">
             {/* Admin Identity Block */}
             <div className="flex items-center gap-3 pb-4 border-b border-slate-200/80 dark:border-white/10">
               <BrandLogo size="md" />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-black text-slate-900 dark:text-white truncate">
+                  <span className="text-sm font-black text-[#0F4C45] dark:text-[#FAF8F5] truncate">
                     SkillSwap Control
                   </span>
                 </div>
-                <span className="inline-block px-2 py-0.5 rounded-full text-[9px] uppercase font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 mt-0.5">
-                  Master Admin
+                <span className="inline-block px-2 py-0.5 rounded-full text-[9px] uppercase font-bold bg-[#E7F3F0] text-[#0F4C45] border border-[#0F4C45]/20 mt-0.5">
+                  Authorized Admin
                 </span>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate mt-1">
                   {currentUser?.email}
@@ -646,8 +717,8 @@ export const Admin: React.FC = () => {
                         onClick={() => handleSelectTab(tab.id)}
                         className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition-all ${
                           isActive
-                            ? 'bg-violet-600 text-white shadow-md shadow-violet-600/25'
-                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/5'
+                            ? 'bg-[#0F4C45] text-white shadow-md shadow-[#0F4C45]/25'
+                            : 'text-[#1E282A] dark:text-[#E7F3F0] hover:bg-[#E7F3F0]/70 dark:hover:bg-white/5'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
@@ -659,9 +730,9 @@ export const Admin: React.FC = () => {
                             className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
                               isActive
                                 ? 'bg-white/20 text-white'
-                                : tab.id === 'orders' || tab.id === 'reviews'
-                                ? 'bg-rose-500 text-white'
-                                : 'bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200'
+                                : tab.id === 'orders' || tab.id === 'reviews' || tab.id === 'proposals'
+                                ? 'bg-amber-500 text-white'
+                                : 'bg-[#E7F3F0] dark:bg-white/10 text-[#0F4C45] dark:text-[#2DD4BF]'
                             }`}
                           >
                             {tab.badge}
@@ -678,9 +749,9 @@ export const Admin: React.FC = () => {
             <div className="pt-3 border-t border-slate-200/80 dark:border-white/10 space-y-1.5">
               <Link
                 to="/"
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/5 transition-colors"
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-[#0F4C45] dark:text-[#E7F3F0] hover:bg-[#E7F3F0]/70 dark:hover:bg-white/5 transition-colors"
               >
-                <HomeIcon className="w-4 h-4 text-violet-500" />
+                <HomeIcon className="w-4 h-4 text-[#14B8A6]" />
                 <span>View Customer Storefront</span>
               </Link>
               <button
@@ -701,7 +772,7 @@ export const Admin: React.FC = () => {
       {activeTab === 'dashboard' && (
         <div className="space-y-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-2">
+            <div className="p-6 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Verified Revenue</span>
                 <DollarSign className="w-4 h-4 text-emerald-500" />
@@ -714,7 +785,7 @@ export const Admin: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-2">
+            <div className="p-6 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Receipts Awaiting Approval</span>
                 <AlertTriangle className="w-4 h-4 text-sky-500" />
@@ -725,10 +796,10 @@ export const Admin: React.FC = () => {
               <div className="text-[11px] text-slate-400">Courses stay locked until approved</div>
             </div>
 
-            <div className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-2">
+            <div className="p-6 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Total Masterclasses</span>
-                <BookOpen className="w-4 h-4 text-violet-500" />
+                <BookOpen className="w-4 h-4 text-[#0F4C45] dark:text-[#2DD4BF]" />
               </div>
               <div className="text-2xl font-black text-slate-900 dark:text-white">
                 {courses.length}
@@ -736,7 +807,7 @@ export const Admin: React.FC = () => {
               <div className="text-[11px] text-slate-400">Zero-load external video player</div>
             </div>
 
-            <div className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-2">
+            <div className="p-6 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span>Registered Users</span>
                 <Users className="w-4 h-4 text-amber-500" />
@@ -749,7 +820,7 @@ export const Admin: React.FC = () => {
           </div>
 
           {/* Verification quick list */}
-          <div className="p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-4">
+          <div className="p-6 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
                 Pending Bank Slips Awaiting Review ({underReviewOrders.length})
@@ -757,7 +828,7 @@ export const Admin: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleSelectTab('orders')}
-                className="text-xs font-bold text-violet-600 dark:text-violet-400 hover:underline"
+                className="text-xs font-bold text-[#0F4C45] dark:text-[#2DD4BF] hover:underline"
               >
                 Open All Orders &rarr;
               </button>
@@ -839,7 +910,7 @@ export const Admin: React.FC = () => {
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
                 placeholder="Search Order #, Student or TID..."
-                className="w-full pl-9 pr-3 py-2 rounded-full text-xs bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10"
+                className="w-full pl-9 pr-3 py-2 rounded-full text-xs bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10"
               />
             </div>
           </div>
@@ -859,8 +930,8 @@ export const Admin: React.FC = () => {
                 onClick={() => setOrderStatusFilter(f.id)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
                   orderStatusFilter === f.id
-                    ? 'bg-violet-600 text-white shadow-sm'
-                    : 'bg-[#F6F6F8] dark:bg-[#151517] text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-white/10'
+                    ? 'bg-[#0F4C45] text-white shadow-sm'
+                    : 'bg-[#E7F3F0]/65 dark:bg-[#121B1A] text-[#1E282A] dark:text-slate-300 border border-[#D0E5E0] dark:border-white/10'
                 }`}
               >
                 {f.label}
@@ -868,7 +939,7 @@ export const Admin: React.FC = () => {
             ))}
           </div>
 
-          <div className="rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-sm">
+          <div className="rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs border-collapse">
               <thead>
@@ -894,7 +965,7 @@ export const Admin: React.FC = () => {
                       {ord.paymentProofUrl ? (
                         <button
                           onClick={() => setSelectedOrderForReview(ord)}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-violet-600/10 text-violet-700 dark:text-violet-300"
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#0F4C45]/10 text-[#0F4C45] dark:text-[#2DD4BF]"
                         >
                           <Eye className="w-3.5 h-3.5" /> View Slip
                         </button>
@@ -981,13 +1052,13 @@ export const Admin: React.FC = () => {
                 setCourseFormInstructor('inst_1');
                 setShowCourseModal(true);
               }}
-              className="px-5 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-600/25 flex items-center gap-1.5 self-start sm:self-auto transition-all"
+              className="px-5 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md shadow-[#0F4C45]/25 flex items-center gap-1.5 self-start sm:self-auto transition-all"
             >
               <Plus className="w-4 h-4" /> Add Masterclass
             </button>
           </div>
 
-          <div className="rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-sm">
+          <div className="rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[700px] text-left text-xs border-collapse">
                 <thead>
@@ -1096,7 +1167,7 @@ export const Admin: React.FC = () => {
             <select
               value={selectedCourseForCurriculum}
               onChange={(e) => setSelectedCourseForCurriculum(e.target.value)}
-              className="px-4 py-2 rounded-full text-xs font-bold bg-[#F6F6F8] dark:bg-[#151517] border border-slate-300 dark:border-white/10"
+              className="px-4 py-2 rounded-full text-xs font-bold bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10"
             >
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -1107,7 +1178,7 @@ export const Admin: React.FC = () => {
           </div>
 
           {activeCurriculumCourse ? (
-          <div className="p-5 sm:p-6 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-4">
+          <div className="p-5 sm:p-6 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-4">
             <h3 className="font-bold text-sm text-slate-900 dark:text-white">
               Modules for {activeCurriculumCourse.title}
             </h3>
@@ -1123,7 +1194,7 @@ export const Admin: React.FC = () => {
                         setActiveModuleForLesson(activeModuleForLesson === mod.id ? null : mod.id);
                         setEditingLessonCtx(null);
                       }}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-violet-600/10 text-violet-700 dark:text-violet-300 hover:bg-violet-600/20"
+                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#0F4C45]/10 text-[#0F4C45] dark:text-[#2DD4BF] hover:bg-[#0F4C45]/20"
                     >
                       + Add Lesson Video
                     </button>
@@ -1154,7 +1225,7 @@ export const Admin: React.FC = () => {
                                 Free Preview
                               </span>
                             )}
-                            <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-violet-500/10 text-violet-700 dark:text-violet-300">
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#0F4C45]/10 text-[#0F4C45] dark:text-[#2DD4BF]">
                               {sourceInfo.providerLabel}
                             </span>
                           </div>
@@ -1164,7 +1235,7 @@ export const Admin: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setAdminPreviewVideo({ title: les.title, url: les.videoUrl })}
-                                className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-white/10 text-violet-600 dark:text-violet-300 hover:bg-violet-600 hover:text-white transition-colors flex items-center gap-1"
+                                className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E7F3F0] dark:bg-white/10 text-[#0F4C45] dark:text-[#2DD4BF] hover:bg-[#0F4C45] hover:text-white transition-colors flex items-center gap-1"
                               >
                                 <PlayCircle className="w-3 h-3" /> Play
                               </button>
@@ -1183,7 +1254,7 @@ export const Admin: React.FC = () => {
                                   setActiveModuleForLesson(null);
                                 }
                               }}
-                              className="p-1 text-slate-500 hover:text-violet-600 rounded-lg"
+                              className="p-1 text-slate-500 hover:text-[#0F4C45] dark:hover:text-[#2DD4BF] rounded-lg"
                               title="Edit Lesson & Video Link"
                             >
                               <Edit className="w-3.5 h-3.5" />
@@ -1200,7 +1271,7 @@ export const Admin: React.FC = () => {
                         </div>
 
                         {isEditingThis && (
-                          <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-violet-500/20 grid grid-cols-1 sm:grid-cols-4 gap-2">
+                          <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-[#0F4C45]/20 grid grid-cols-1 sm:grid-cols-4 gap-2">
                             <input
                               type="text"
                               value={editLessonTitle}
@@ -1232,7 +1303,7 @@ export const Admin: React.FC = () => {
                                 className="w-full p-2 rounded-xl bg-white dark:bg-black/50 border border-slate-300 dark:border-white/10 font-mono text-[11px]"
                               />
                               <div className="text-[10px] text-slate-500">
-                                Detected: <strong className="text-violet-600 dark:text-violet-400">{parseVideoSource(editLessonVideoUrl).providerLabel}</strong>
+                                Detected: <strong className="text-[#0F4C45] dark:text-[#2DD4BF]">{parseVideoSource(editLessonVideoUrl).providerLabel}</strong>
                               </div>
                             </div>
                             <div className="flex items-start gap-1.5">
@@ -1249,7 +1320,7 @@ export const Admin: React.FC = () => {
                                   setEditingLessonCtx(null);
                                   showToast('Lesson video link updated!', 'success');
                                 }}
-                                className="flex-1 px-3 py-2 rounded-full bg-violet-600 text-white font-bold text-[11px]"
+                                className="flex-1 px-3 py-2 rounded-full bg-[#0F4C45] hover:bg-[#0A3732] text-white font-bold text-[11px]"
                               >
                                 Save
                               </button>
@@ -1303,7 +1374,7 @@ export const Admin: React.FC = () => {
                         className="w-full p-2 rounded-xl bg-slate-50 dark:bg-black/50 border border-slate-300 dark:border-white/10 font-mono text-[11px]"
                       />
                       <div className="text-[10px] text-slate-500">
-                        Player Format: <strong className="text-violet-600 dark:text-violet-400">{parseVideoSource(newLessonVideoUrl).providerLabel}</strong> (Plays inside website, zero server load)
+                        Player Format: <strong className="text-[#0F4C45] dark:text-[#2DD4BF]">{parseVideoSource(newLessonVideoUrl).providerLabel}</strong> (Plays inside website, zero server load)
                       </div>
                     </div>
                     <div className="flex items-start gap-1.5">
@@ -1322,7 +1393,7 @@ export const Admin: React.FC = () => {
                           setNewLessonVideoUrl('');
                           setActiveModuleForLesson(null);
                         }}
-                        className="flex-1 px-4 py-2 rounded-full bg-violet-600 text-white font-bold text-[11px]"
+                        className="flex-1 px-4 py-2 rounded-full bg-[#0F4C45] hover:bg-[#0A3732] text-white font-bold text-[11px]"
                       >
                         Save Lesson
                       </button>
@@ -1347,14 +1418,14 @@ export const Admin: React.FC = () => {
                   addModule(activeCurriculumCourse.id, newModuleTitle.trim());
                   setNewModuleTitle('');
                 }}
-                className="px-5 py-2.5 rounded-full text-xs font-bold bg-violet-600 text-white"
+                className="px-5 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white"
               >
                 + Add Module
               </button>
             </div>
           </div>
           ) : (
-            <div className="p-8 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] text-center text-xs text-slate-500">
+            <div className="p-8 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 text-center text-xs text-slate-500">
               Create a masterclass first to manage its curriculum modules and lessons.
             </div>
           )}
@@ -1367,10 +1438,10 @@ export const Admin: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-                Users &amp; Course Access ({studentsList.length})
+                Users, Instructors &amp; Course Access ({studentsList.length})
               </h2>
               <p className="text-xs text-slate-500">
-                Manually unlock or revoke course enrollments for any registered customer, or block account access.
+                Approve registered instructors for the public Instructor Directory, unlock or revoke course enrollments, or block account access.
               </p>
             </div>
 
@@ -1380,16 +1451,49 @@ export const Admin: React.FC = () => {
                 type="text"
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
-                placeholder="Search customer name or email..."
-                className="w-full pl-9 pr-3 py-2 rounded-full text-xs bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10"
+                placeholder="Search name, email, or skill..."
+                className="w-full pl-9 pr-3 py-2 rounded-full text-xs bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10"
               />
             </div>
           </div>
 
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: 'all', label: `All Users (${studentsList.length})` },
+              {
+                id: 'instructors',
+                label: `Instructors (${studentsList.filter((u) => u.role === 'instructor').length})`,
+              },
+              {
+                id: 'pending_instructors',
+                label: `Pending Approval (${
+                  studentsList.filter((u) => u.role === 'instructor' && !u.approvedInstructor).length
+                })`,
+              },
+              {
+                id: 'students',
+                label: `Students (${studentsList.filter((u) => u.role !== 'instructor').length})`,
+              },
+            ].map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setUserRoleFilter(chip.id as typeof userRoleFilter)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                  userRoleFilter === chip.id
+                    ? 'bg-[#0F4C45] text-white border-[#0F4C45] shadow-sm'
+                    : 'bg-white dark:bg-[#121B1A] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-[#0F4C45]/40'
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+
           <div className="space-y-4">
             {filteredStudents.length === 0 ? (
-              <div className="p-10 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-500">
-                No registered customer accounts match your search yet.
+              <div className="p-10 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 text-center text-xs text-slate-500">
+                No registered user accounts match your search or filter yet.
               </div>
             ) : (
               filteredStudents.map((stu) => {
@@ -1398,20 +1502,40 @@ export const Admin: React.FC = () => {
                 return (
                   <div
                     key={stu.uid}
-                    className="p-5 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-4 text-xs"
+                    className="p-5 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-4 text-xs"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
                         <img
                           src={stu.photoURL}
                           alt={stu.name}
-                          className="w-10 h-10 rounded-full object-cover shrink-0"
+                          className="w-10 h-10 rounded-full object-cover shrink-0 mt-0.5"
                         />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-sm text-slate-900 dark:text-white truncate">
                               {stu.name}
                             </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                stu.role === 'instructor'
+                                  ? 'bg-[#E7F3F0] text-[#0F4C45] border border-[#0F4C45]/20'
+                                  : 'bg-slate-200/70 text-slate-700 dark:bg-white/10 dark:text-slate-300'
+                              }`}
+                            >
+                              {stu.role === 'instructor' ? 'Instructor' : 'Student'}
+                            </span>
+                            {stu.role === 'instructor' && (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                  stu.approvedInstructor
+                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                                }`}
+                              >
+                                {stu.approvedInstructor ? 'Approved Publicly' : 'Pending Approval'}
+                              </span>
+                            )}
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                                 stu.blocked ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
@@ -1423,20 +1547,55 @@ export const Admin: React.FC = () => {
                           <div className="font-mono text-[11px] text-slate-500 truncate">
                             {stu.email} • {stu.city || stu.phone || 'Pakistan'}
                           </div>
+                          {stu.role === 'instructor' && (
+                            <div className="text-[11px] text-[#0F4C45] dark:text-[#2DD4BF] mt-1.5 space-y-0.5 font-medium">
+                              <div>
+                                Experience: {stu.experienceYears || 1}+ yrs
+                                {stu.skills && stu.skills.length > 0 ? ` • Skills: ${stu.skills.join(', ')}` : ''}
+                              </div>
+                              {stu.teachingSubjects && stu.teachingSubjects.length > 0 && (
+                                <div className="text-slate-600 dark:text-slate-400">
+                                  Subjects: {stu.teachingSubjects.join(', ')}
+                                </div>
+                              )}
+                              {stu.instructorBio && (
+                                <div className="text-slate-600 dark:text-slate-400 line-clamp-2">
+                                  Bio: {stu.instructorBio}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => toggleBlockStudent(stu.uid)}
-                        className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition-colors self-start sm:self-auto ${
-                          stu.blocked
-                            ? 'border-emerald-500/30 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20'
-                            : 'border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20'
-                        }`}
-                      >
-                        {stu.blocked ? 'Unblock Account' : 'Block Account'}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {stu.role === 'instructor' && (
+                          <button
+                            type="button"
+                            onClick={() => adminApproveInstructor(stu.uid, !stu.approvedInstructor)}
+                            className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
+                              stu.approvedInstructor
+                                ? 'border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/20'
+                                : 'bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-sm'
+                            }`}
+                          >
+                            {stu.approvedInstructor
+                              ? 'Revoke Public Listing'
+                              : 'Approve Instructor (Publish)'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleBlockStudent(stu.uid)}
+                          className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition-colors ${
+                            stu.blocked
+                              ? 'border-emerald-500/30 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20'
+                              : 'border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20'
+                          }`}
+                        >
+                          {stu.blocked ? 'Unblock Account' : 'Block Account'}
+                        </button>
+                      </div>
                     </div>
 
                     {/* Enrolled Courses + Revoke */}
@@ -1492,7 +1651,7 @@ export const Admin: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => selectedToGrant && adminGrantCourseAccess(stu.uid, selectedToGrant)}
-                          className="px-4 py-2 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white flex items-center justify-center gap-1.5 shrink-0"
+                          className="px-4 py-2 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white flex items-center justify-center gap-1.5 shrink-0"
                         >
                           <Unlock className="w-3.5 h-3.5" />
                           <span>Grant Course Access</span>
@@ -1517,7 +1676,7 @@ export const Admin: React.FC = () => {
             </div>
             <button
               onClick={() => setShowCouponModal(true)}
-              className="px-5 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md flex items-center gap-1.5 self-start sm:self-auto"
+              className="px-5 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md flex items-center gap-1.5 self-start sm:self-auto"
             >
               <Plus className="w-4 h-4" /> Create Coupon
             </button>
@@ -1527,11 +1686,11 @@ export const Admin: React.FC = () => {
             {coupons.map((c) => (
               <div
                 key={c.id}
-                className="p-5 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 flex flex-col justify-between gap-4 text-xs"
+                className="p-5 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 flex flex-col justify-between gap-4 text-xs"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-mono font-black text-lg text-violet-700 dark:text-violet-300">
+                    <div className="font-mono font-black text-lg text-[#0F4C45] dark:text-[#2DD4BF]">
                       {c.code}
                     </div>
                     <div className="text-slate-600 dark:text-slate-300 font-semibold mt-1">
@@ -1579,7 +1738,7 @@ export const Admin: React.FC = () => {
           </div>
 
           {reviews.length === 0 ? (
-            <div className="p-10 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 text-center text-xs text-slate-500">
+            <div className="p-10 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 text-center text-xs text-slate-500">
               No student reviews submitted yet.
             </div>
           ) : (
@@ -1587,7 +1746,7 @@ export const Admin: React.FC = () => {
               {reviews.map((rev) => (
                 <div
                   key={rev.id}
-                  className="p-5 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
+                  className="p-5 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1613,7 +1772,7 @@ export const Admin: React.FC = () => {
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => toggleApproveReview(rev.id)}
-                      className="px-4 py-2 rounded-full text-xs font-bold bg-violet-600 text-white hover:bg-violet-700"
+                      className="px-4 py-2 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white"
                     >
                       {rev.approved ? 'Hide Review' : 'Approve & Publish'}
                     </button>
@@ -1635,10 +1794,10 @@ export const Admin: React.FC = () => {
       {activeTab === 'news_links' && (
         <div className="space-y-10">
           {/* SECTION A: LATEST NEWS (TOP OF CUSTOMER PANEL) */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-6">
+          <div className="p-6 sm:p-8 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-6">
             <div>
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <Megaphone className="w-5 h-5 text-violet-600" />
+                <Megaphone className="w-5 h-5 text-[#0F4C45] dark:text-[#2DD4BF]" />
                 <span>Latest News &amp; Announcements (Top of Customer Panel)</span>
               </h2>
               <p className="text-xs text-slate-500 mt-1">
@@ -1754,7 +1913,7 @@ export const Admin: React.FC = () => {
                     type="checkbox"
                     checked={newsActive}
                     onChange={(e) => setNewsActive(e.target.checked)}
-                    className="w-4 h-4 rounded text-violet-600"
+                    className="w-4 h-4 rounded accent-[#0F4C45]"
                   />
                   <span>Publish immediately at top of Customer Panel</span>
                 </label>
@@ -1777,7 +1936,7 @@ export const Admin: React.FC = () => {
                   )}
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md"
+                    className="px-5 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md"
                   >
                     {editingNewsId ? 'Save News Update' : 'Publish Latest News'}
                   </button>
@@ -1794,14 +1953,14 @@ export const Admin: React.FC = () => {
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-violet-600/15 text-violet-700 dark:text-violet-300">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#0F4C45]/15 text-[#0F4C45] dark:text-[#2DD4BF]">
                         {item.badge}
                       </span>
                       <span className="font-bold text-slate-900 dark:text-white">{item.title}</span>
                     </div>
                     <p className="text-slate-600 dark:text-slate-300">{item.message}</p>
                     {item.linkUrl && (
-                      <div className="text-[11px] text-violet-600 dark:text-violet-400 font-mono">
+                      <div className="text-[11px] text-[#0F4C45] dark:text-[#2DD4BF] font-mono">
                         Link: {item.linkLabel || 'Open'} ({item.linkUrl})
                       </div>
                     )}
@@ -1844,7 +2003,7 @@ export const Admin: React.FC = () => {
           </div>
 
           {/* SECTION B: CUSTOM LINKS (CUSTOMER PANEL & FOOTER) */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-6">
+          <div className="p-6 sm:p-8 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-6">
             <div>
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <Link2 className="w-5 h-5 text-emerald-600" />
@@ -1974,7 +2133,7 @@ export const Admin: React.FC = () => {
                         {lnk.placement}
                       </span>
                     </div>
-                    <div className="font-mono text-[11px] text-violet-600 dark:text-violet-400 truncate flex items-center gap-1">
+                    <div className="font-mono text-[11px] text-[#0F4C45] dark:text-[#2DD4BF] truncate flex items-center gap-1">
                       <ExternalLink className="w-3 h-3 shrink-0" />
                       <span className="truncate">{lnk.url}</span>
                     </div>
@@ -2017,10 +2176,10 @@ export const Admin: React.FC = () => {
       {/* TAB: CORE TEAM BEHIND SKILLSWAP */}
       {activeTab === 'team' && (
         <div className="space-y-8">
-          <div className="p-6 sm:p-8 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 space-y-6">
+          <div className="p-6 sm:p-8 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 space-y-6">
             <div>
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <UserCheck className="w-5 h-5 text-violet-600" />
+                <UserCheck className="w-5 h-5 text-[#0F4C45] dark:text-[#2DD4BF]" />
                 <span>Core Team Behind SkillSwap</span>
               </h2>
               <p className="text-xs text-slate-500 mt-1">
@@ -2132,7 +2291,7 @@ export const Admin: React.FC = () => {
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    <ImageIcon className="w-4 h-4 text-violet-600" />
+                    <ImageIcon className="w-4 h-4 text-[#0F4C45] dark:text-[#2DD4BF]" />
                     <span>Member Photo (Upload Picture OR Paste Image URL)</span>
                   </span>
                   {teamAvatar && (
@@ -2162,7 +2321,7 @@ export const Admin: React.FC = () => {
                       <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                         Option 1: Upload Photo from Device
                       </label>
-                      <label className="flex items-center justify-center gap-2 w-full p-2.5 rounded-xl bg-white dark:bg-black/50 border border-dashed border-violet-400/70 hover:border-violet-600 cursor-pointer text-violet-700 dark:text-violet-300 font-semibold transition-colors">
+                      <label className="flex items-center justify-center gap-2 w-full p-2.5 rounded-xl bg-white dark:bg-black/50 border border-dashed border-[#0F4C45]/40 hover:border-[#0F4C45] cursor-pointer text-[#0F4C45] dark:text-[#2DD4BF] font-semibold transition-colors">
                         <Upload className="w-4 h-4 shrink-0" />
                         <span>{isUploadingAvatar ? 'Optimizing Image...' : 'Choose Image File'}</span>
                         <input
@@ -2246,7 +2405,7 @@ export const Admin: React.FC = () => {
                     type="checkbox"
                     checked={teamActive}
                     onChange={(e) => setTeamActive(e.target.checked)}
-                    className="w-4 h-4 rounded text-violet-600"
+                    className="w-4 h-4 rounded accent-[#0F4C45]"
                   />
                   <span>Show on Customer Panel</span>
                 </label>
@@ -2274,7 +2433,7 @@ export const Admin: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isUploadingAvatar}
-                    className="px-5 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white shadow-md"
+                    className="px-5 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] disabled:opacity-50 text-white shadow-md"
                   >
                     {editingTeamId ? 'Save Team Member' : 'Add Team Member'}
                   </button>
@@ -2298,14 +2457,14 @@ export const Admin: React.FC = () => {
                       <img
                         src={member.avatar}
                         alt={member.name}
-                        className="w-12 h-12 rounded-2xl object-cover ring-2 ring-violet-500/20 shrink-0"
+                        className="w-12 h-12 rounded-2xl object-cover ring-2 ring-[#0F4C45]/20 shrink-0"
                       />
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-sm text-slate-900 dark:text-white">
                             {member.name}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-600/15 text-violet-700 dark:text-violet-300">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E7F3F0] text-[#0F4C45] dark:bg-[#14B8A6]/15 dark:text-[#2DD4BF]">
                             {member.roleTitle}
                           </span>
                           {member.specialty && (
@@ -2373,9 +2532,105 @@ export const Admin: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 6: PAYMENT ACCOUNTS & FOOTER / SOCIAL SETTINGS */}
+      {/* TAB: PAYMENT ACCOUNTS, REVENUE SPLIT (10-15%) & FOOTER / SOCIAL SETTINGS */}
       {activeTab === 'settings' && (
         <div className="space-y-10">
+          {/* SECTION 0: INSTRUCTOR REVENUE SHARING POLICY (10% to 15%) */}
+          <div className="p-6 sm:p-8 rounded-3xl bg-[#E7F3F0]/60 dark:bg-[#121B1A] border border-[#0F4C45]/20 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#0F4C45]/15 pb-4">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F4C45] dark:text-[#FAF8F5] flex items-center gap-2">
+                  <Percent className="w-5 h-5 text-[#14B8A6]" />
+                  <span>Instructor Revenue Split Settings (10% – 15%)</span>
+                </h2>
+                <p className="text-xs text-[#1E282A]/75 dark:text-[#E7F3F0]/75 mt-1">
+                  Configure the platform share between 10% and 15%. Instructors automatically receive the remaining 85%–90% of course or workshop pricing.
+                </p>
+              </div>
+              <div className="px-4 py-2 rounded-2xl bg-white dark:bg-black/40 border border-[#0F4C45]/20 text-xs font-extrabold text-[#0F4C45] dark:text-[#2DD4BF] shrink-0">
+                Active: {revenueSharePercent}% Admin / {100 - revenueSharePercent}% Instructor
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <div className="lg:col-span-7 space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  {[10, 11, 12, 13, 14, 15].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => setDraftSharePercent(pct)}
+                      className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all ${
+                        draftSharePercent === pct
+                          ? 'bg-[#0F4C45] text-white shadow-md'
+                          : 'bg-white dark:bg-black/40 text-[#0F4C45] dark:text-[#E7F3F0] border border-[#0F4C45]/20'
+                      }`}
+                    >
+                      {pct}% Admin ({100 - pct}% Instructor)
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs font-bold text-[#0F4C45] dark:text-[#2DD4BF]">
+                    <span>Platform Fee Slider (Strict 10%–15% Bound)</span>
+                    <span>{draftSharePercent}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={10}
+                    max={15}
+                    step={1}
+                    value={draftSharePercent}
+                    onChange={(e) => setDraftSharePercent(Number(e.target.value))}
+                    className="w-full accent-[#0F4C45]"
+                  />
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => updateRevenueSharePercent(draftSharePercent)}
+                    className="px-5 py-2.5 rounded-full text-xs font-extrabold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md transition-all"
+                  >
+                    Save Revenue Split ({draftSharePercent}% / {100 - draftSharePercent}%)
+                  </button>
+                  <span className="text-[11px] text-[#1E282A]/70 dark:text-[#E7F3F0]/70">
+                    Payouts settle manually via verified IBFT bank transfer (no automated card gateway configured).
+                  </span>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-black/40 border border-[#0F4C45]/15 space-y-2.5 text-xs">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Example Split on Rs. 10,000 Offering
+                </div>
+                {(() => {
+                  const preview = calculateSplit(10000);
+                  return (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600 dark:text-slate-300">Platform Share ({draftSharePercent}%):</span>
+                        <span className="font-bold text-[#0F4C45] dark:text-[#2DD4BF]">
+                          {formatPrice(Math.round((10000 * draftSharePercent) / 100))}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600 dark:text-slate-300">Instructor Payout ({100 - draftSharePercent}%):</span>
+                        <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
+                          {formatPrice(10000 - Math.round((10000 * draftSharePercent) / 100))}
+                        </span>
+                      </div>
+                      <div className="pt-2 border-t border-slate-100 dark:border-white/10 text-[11px] text-slate-500">
+                        Currently saved live rule: {preview.platformSharePercent}% Admin / {preview.instructorSharePercent}% Instructor.
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>
+
           {/* SECTION 1: BANK & PAYMENT METHODS */}
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2401,7 +2656,7 @@ export const Admin: React.FC = () => {
                   setBankEnabled(true);
                   setShowBankModal(true);
                 }}
-                className="px-4 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-600/25 flex items-center gap-1.5 self-start sm:self-auto transition-all"
+                className="px-4 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-md shadow-[#0F4C45]/25 flex items-center gap-1.5 self-start sm:self-auto transition-all"
               >
                 <Plus className="w-3.5 h-3.5" /> Add New Payment Method
               </button>
@@ -2411,7 +2666,7 @@ export const Admin: React.FC = () => {
               {siteSettings.bankAccounts.map((acc) => (
                 <div
                   key={acc.id}
-                  className="p-5 rounded-3xl bg-white dark:bg-black/40 border border-slate-200/80 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4"
+                  className="p-5 rounded-3xl bg-white dark:bg-black/40 border border-[#D0E5E0] dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4"
                 >
                   <div className="space-y-3 text-xs">
                     <div className="flex items-center justify-between">
@@ -2440,7 +2695,7 @@ export const Admin: React.FC = () => {
                         Title: <strong className="text-slate-900 dark:text-white">{acc.accountTitle}</strong>
                       </div>
                       <div>
-                        Account #: <strong className="font-mono text-violet-600 dark:text-violet-400">{acc.accountNumber}</strong>
+                        Account #: <strong className="font-mono text-[#0F4C45] dark:text-[#2DD4BF]">{acc.accountNumber}</strong>
                       </div>
                       {acc.iban && (
                         <div>
@@ -2493,7 +2748,7 @@ export const Admin: React.FC = () => {
           </div>
 
           {/* SECTION 2: CUSTOMER HERO, FOOTER DATA & SOCIAL LINKS */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 shadow-sm space-y-6">
+          <div className="p-6 sm:p-8 rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 shadow-sm space-y-6">
             <div className="border-b border-slate-200/80 dark:border-white/10 pb-4">
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
                 Customer Storefront Hero, Footer &amp; Social Links
@@ -2541,14 +2796,14 @@ export const Admin: React.FC = () => {
                   value={footerDescInput}
                   onChange={(e) => setFooterDescInput(e.target.value)}
                   rows={3}
-                  className="w-full p-3 rounded-2xl bg-white dark:bg-black/50 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                  className="w-full p-3 rounded-2xl bg-white dark:bg-black/50 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#14B8A6] focus:outline-none"
                   placeholder="Describe your academy mission and offerings..."
                 />
               </div>
 
               {/* Social Media Links */}
               <div className="space-y-3">
-                <h3 className="font-bold text-xs uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                <h3 className="font-bold text-xs uppercase tracking-wider text-[#0F4C45] dark:text-[#2DD4BF]">
                   Social Media Profile Links
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -2696,7 +2951,7 @@ export const Admin: React.FC = () => {
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-lg shadow-violet-600/30 flex items-center gap-2 transition-all hover:scale-105"
+                  className="px-6 py-3 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-lg shadow-[#0F4C45]/30 flex items-center gap-2 transition-all hover:scale-105"
                 >
                   <Check className="w-4 h-4" />
                   <span>Save Footer & Social Links Settings</span>
@@ -2707,11 +2962,605 @@ export const Admin: React.FC = () => {
         </div>
       )}
 
+      {/* TAB: INSTRUCTOR PROPOSALS REVIEW QUEUE */}
+      {activeTab === 'proposals' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-4">
+            <div>
+              <h2 className="text-2xl font-extrabold text-[#0F4C45] dark:text-[#FAF8F5] flex items-center gap-2">
+                <FileCheck className="w-6 h-6 text-[#14B8A6]" />
+                <span>Instructor Submissions &amp; Approval Queue</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Review course and workshop proposals before they publish to Services. Active revenue split: {revenueSharePercent}% Admin / {100 - revenueSharePercent}% Instructor.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSelectTab('settings')}
+              className="px-4 py-2 rounded-full text-xs font-bold bg-[#E7F3F0] text-[#0F4C45] hover:bg-[#d6eae5] self-start sm:self-auto"
+            >
+              Adjust {revenueSharePercent}% Revenue Split &rarr;
+            </button>
+          </div>
+
+          {proposals.length === 0 ? (
+            <div className="p-12 text-center rounded-3xl bg-[#E7F3F0]/40 border border-dashed border-[#0F4C45]/20 text-xs text-slate-500">
+              No instructor course or workshop proposals have been submitted yet.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {proposals.map((prop) => {
+                const split = calculateSplit(prop.proposedPrice);
+                const noteVal = proposalNotesMap[prop.id] ?? prop.adminNotes ?? '';
+                return (
+                  <div
+                    key={prop.id}
+                    className="p-6 rounded-3xl bg-white dark:bg-[#121B1A] border border-slate-200 dark:border-white/10 shadow-sm space-y-4 text-xs"
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                      <div className="space-y-2 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-[#E7F3F0] text-[#0F4C45]">
+                            {prop.type}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              prop.status === 'approved'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : prop.status === 'rejected'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {prop.status.replace('_', ' ')}
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            By <strong>{prop.instructorName}</strong> ({prop.instructorEmail})
+                          </span>
+                        </div>
+
+                        <h3 className="text-lg font-extrabold text-[#0F4C45] dark:text-[#FAF8F5]">
+                          {prop.title}
+                        </h3>
+                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {prop.description}
+                        </p>
+
+                        {prop.scheduleProposal && (
+                          <div className="text-[11px] text-slate-500">
+                            <strong>Proposed Schedule:</strong> {prop.scheduleProposal}
+                          </div>
+                        )}
+                        {prop.learningOutcomes && prop.learningOutcomes.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {prop.learningOutcomes.map((out, i) => (
+                              <span
+                                key={i}
+                                className="px-2.5 py-1 rounded-xl bg-[#FAF8F5] dark:bg-black/30 border border-slate-200 dark:border-white/5 text-[11px]"
+                              >
+                                • {out}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Price & 10-15% Split Box */}
+                      <div className="lg:w-72 shrink-0 p-4 rounded-2xl bg-[#E7F3F0]/60 dark:bg-black/30 border border-[#0F4C45]/15 space-y-2">
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                          Pricing &amp; Revenue Breakdown
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Proposed Tuition:</span>
+                          <strong className="text-[#0F4C45] dark:text-[#FAF8F5]">
+                            {formatPrice(prop.proposedPrice)}
+                          </strong>
+                        </div>
+                        <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                          <span>Admin Share ({split.platformSharePercent}%):</span>
+                          <strong>{formatPrice(split.platformFee)}</strong>
+                        </div>
+                        <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold border-t border-[#0F4C45]/10 pt-1.5">
+                          <span>Instructor Share ({split.instructorSharePercent}%):</span>
+                          <span>{formatPrice(split.instructorEarnings)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 dark:border-white/5 flex flex-col sm:flex-row sm:items-center gap-3">
+                      <input
+                        type="text"
+                        value={noteVal}
+                        onChange={(e) =>
+                          setProposalNotesMap((prev) => ({ ...prev, [prop.id]: e.target.value }))
+                        }
+                        placeholder="Optional review feedback or schedule adjustment notes for instructor..."
+                        className="flex-1 p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/40 border border-slate-300 dark:border-white/10"
+                      />
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => adminReviewProposal(prop.id, 'approved', noteVal)}
+                          className="px-4 py-2 rounded-full font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white flex items-center gap-1.5 shadow-sm"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>{prop.status === 'approved' ? 'Re-Publish' : 'Approve & Publish'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => adminReviewProposal(prop.id, 'rejected', noteVal)}
+                          className="px-4 py-2 rounded-full font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteProposal(prop.id)}
+                          className="p-2 text-rose-500 hover:bg-rose-50 rounded-full"
+                          title="Delete Proposal"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB: SKILLS & WORKSHOPS SERVICES MANAGEMENT */}
+      {activeTab === 'services_manage' && (
+        <div className="space-y-10">
+          {/* PART A: SKILLS CATALOG */}
+          <div className="p-6 sm:p-8 rounded-3xl bg-[#E7F3F0]/50 dark:bg-[#121B1A] border border-[#0F4C45]/15 space-y-6">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F4C45] dark:text-[#FAF8F5] flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-[#14B8A6]" />
+                <span>Skills Catalog Manager ({skills.length})</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Manage the skills and competencies shown in Section 2 of the public Services page.
+              </p>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!skillTitle.trim()) return;
+                const compArr = skillCompetencies
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                if (editingSkillId) {
+                  await updateSkill(editingSkillId, {
+                    title: skillTitle.trim(),
+                    category: skillCategory.trim() || 'Engineering',
+                    level: skillLevel.trim() || 'All Levels',
+                    description: skillDesc.trim(),
+                    competencies: compArr,
+                    status: skillStatus,
+                  });
+                } else {
+                  await addSkill({
+                    title: skillTitle.trim(),
+                    category: skillCategory.trim() || 'Engineering',
+                    level: skillLevel.trim() || 'All Levels',
+                    description: skillDesc.trim(),
+                    competencies: compArr.length > 0 ? compArr : ['Practical Application'],
+                    status: skillStatus,
+                    order: skills.length + 1,
+                  });
+                }
+                setEditingSkillId(null);
+                setSkillTitle('');
+                setSkillCategory('Engineering');
+                setSkillLevel('All Levels');
+                setSkillDesc('');
+                setSkillCompetencies('');
+                setSkillStatus('active');
+              }}
+              className="p-5 rounded-2xl bg-white dark:bg-black/40 border border-slate-200/80 dark:border-white/10 space-y-3 text-xs"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Skill Title *</label>
+                  <input
+                    type="text"
+                    value={skillTitle}
+                    onChange={(e) => setSkillTitle(e.target.value)}
+                    placeholder="e.g. Cloud DevOps & Kubernetes"
+                    required
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Category</label>
+                  <input
+                    type="text"
+                    value={skillCategory}
+                    onChange={(e) => setSkillCategory(e.target.value)}
+                    placeholder="Engineering"
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Skill Level</label>
+                  <input
+                    type="text"
+                    value={skillLevel}
+                    onChange={(e) => setSkillLevel(e.target.value)}
+                    placeholder="Beginner to Advanced"
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  value={skillDesc}
+                  onChange={(e) => setSkillDesc(e.target.value)}
+                  placeholder="Describe what learners achieve with this skill..."
+                  className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold mb-1">Competencies (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={skillCompetencies}
+                    onChange={(e) => setSkillCompetencies(e.target.value)}
+                    placeholder="React 19, TypeScript, REST APIs, Testing"
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Status</label>
+                  <select
+                    value={skillStatus}
+                    onChange={(e) => setSkillStatus(e.target.value as Skill['status'])}
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-slate-800 border border-slate-300 dark:border-white/10"
+                  >
+                    <option value="active">Active (Visible)</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                {editingSkillId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingSkillId(null);
+                      setSkillTitle('');
+                      setSkillDesc('');
+                      setSkillCompetencies('');
+                    }}
+                    className="px-4 py-2 rounded-full text-slate-500 font-semibold"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-full font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-sm"
+                >
+                  {editingSkillId ? 'Update Skill' : 'Add Skill to Services'}
+                </button>
+              </div>
+            </form>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {skills.map((sk) => (
+                <div
+                  key={sk.id}
+                  className="p-4 rounded-2xl bg-white dark:bg-black/40 border border-slate-200 dark:border-white/10 flex items-start justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-[#0F4C45] dark:text-[#FAF8F5]">{sk.title}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E7F3F0] text-[#0F4C45]">
+                        {sk.category}
+                      </span>
+                    </div>
+                    <p className="text-slate-500 line-clamp-2">{sk.description}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSkillId(sk.id);
+                        setSkillTitle(sk.title);
+                        setSkillCategory(sk.category);
+                        setSkillLevel(sk.level || 'All Levels');
+                        setSkillDesc(sk.description || '');
+                        setSkillCompetencies((sk.competencies || []).join(', '));
+                        setSkillStatus(sk.status);
+                      }}
+                      className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg"
+                      title="Edit Skill"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteSkill(sk.id)}
+                      className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                      title="Delete Skill"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* PART B: WORKSHOPS & PLACEHOLDERS */}
+          <div className="p-6 sm:p-8 rounded-3xl bg-[#E7F3F0]/50 dark:bg-[#121B1A] border border-[#0F4C45]/15 space-y-6">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F4C45] dark:text-[#FAF8F5] flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-[#14B8A6]" />
+                <span>Workshops &amp; Schedule Placeholders ({workshops.length})</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Schedule live workshops or edit existing [Admin Placeholder] items before publishing real cohorts to Services.
+              </p>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!wsTitle.trim()) return;
+                const topicsArr = wsTopics
+                  .split(',')
+                  .map((t) => t.trim())
+                  .filter(Boolean);
+                if (editingWorkshopId) {
+                  await updateWorkshop(editingWorkshopId, {
+                    title: wsTitle.trim(),
+                    description: wsDesc.trim(),
+                    schedule: wsSchedule.trim() || '[Admin: Schedule TBD]',
+                    duration: wsDuration.trim() || '3 Hours',
+                    instructorName: wsInstructorName.trim() || 'SkillSwap Faculty',
+                    price: Math.max(0, Number(wsPrice) || 0),
+                    format: wsFormat,
+                    capacity: Math.max(1, Number(wsCapacity) || 40),
+                    topics: topicsArr,
+                    status: wsStatus,
+                    isPlaceholder: wsIsPlaceholder,
+                  });
+                } else {
+                  await addWorkshop({
+                    title: wsTitle.trim(),
+                    description: wsDesc.trim(),
+                    schedule: wsSchedule.trim() || '[Admin: Schedule TBD]',
+                    duration: wsDuration.trim() || '3 Hours',
+                    instructorName: wsInstructorName.trim() || 'SkillSwap Faculty',
+                    price: Math.max(0, Number(wsPrice) || 0),
+                    format: wsFormat,
+                    capacity: Math.max(1, Number(wsCapacity) || 40),
+                    topics: topicsArr,
+                    status: wsStatus,
+                    isPlaceholder: wsIsPlaceholder,
+                  });
+                }
+                setEditingWorkshopId(null);
+                setWsTitle('');
+                setWsDesc('');
+                setWsSchedule('');
+                setWsDuration('3 Hours');
+                setWsTopics('');
+                setWsPrice(2000);
+                setWsIsPlaceholder(false);
+              }}
+              className="p-5 rounded-2xl bg-white dark:bg-black/40 border border-slate-200/80 dark:border-white/10 space-y-3 text-xs"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="lg:col-span-2">
+                  <label className="block font-bold mb-1">Workshop Title *</label>
+                  <input
+                    type="text"
+                    value={wsTitle}
+                    onChange={(e) => setWsTitle(e.target.value)}
+                    placeholder="e.g. Live AI Agents Workshop with Gemini API"
+                    required
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Instructor Name</label>
+                  <input
+                    type="text"
+                    value={wsInstructorName}
+                    onChange={(e) => setWsInstructorName(e.target.value)}
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold mb-1">Schedule (Date &amp; Time)</label>
+                  <input
+                    type="text"
+                    value={wsSchedule}
+                    onChange={(e) => setWsSchedule(e.target.value)}
+                    placeholder="Saturday, Dec 20, 2026 • 3:00 PM PKT"
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Price (PKR)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={wsPrice}
+                    onChange={(e) => setWsPrice(Number(e.target.value) || 0)}
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Format</label>
+                  <select
+                    value={wsFormat}
+                    onChange={(e) => setWsFormat(e.target.value as Workshop['format'] & string)}
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-slate-800 border border-slate-300 dark:border-white/10"
+                  >
+                    <option value="Live Online">Live Online</option>
+                    <option value="In-Person">In-Person</option>
+                    <option value="Hybrid">Hybrid</option>
+                    <option value="Recorded + Q&A">Recorded + Q&amp;A</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  value={wsDesc}
+                  onChange={(e) => setWsDesc(e.target.value)}
+                  placeholder="Describe the workshop syllabus and practical build..."
+                  className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold mb-1">Topics (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={wsTopics}
+                    onChange={(e) => setWsTopics(e.target.value)}
+                    placeholder="Topic 1, Topic 2, Live Q&A"
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-black/50 border border-slate-300 dark:border-white/10"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Status</label>
+                  <select
+                    value={wsStatus}
+                    onChange={(e) => setWsStatus(e.target.value as Workshop['status'])}
+                    className="w-full p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-slate-800 border border-slate-300 dark:border-white/10"
+                  >
+                    <option value="upcoming">Upcoming (Open)</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={wsIsPlaceholder}
+                    onChange={(e) => setWsIsPlaceholder(e.target.checked)}
+                    className="w-4 h-4 rounded"
+                  />
+                  <span>Mark as [Admin Placeholder] awaiting final dates/pricing</span>
+                </label>
+
+                <div className="flex items-center gap-2">
+                  {editingWorkshopId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingWorkshopId(null);
+                        setWsTitle('');
+                        setWsDesc('');
+                        setWsSchedule('');
+                        setWsTopics('');
+                      }}
+                      className="px-4 py-2 rounded-full text-slate-500 font-semibold"
+                    >
+                      Cancel Edit
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-full font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-sm"
+                  >
+                    {editingWorkshopId ? 'Update Workshop' : 'Add Workshop to Services'}
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <div className="space-y-3">
+              {workshops.map((ws) => (
+                <div
+                  key={ws.id}
+                  className="p-4 rounded-2xl bg-white dark:bg-black/40 border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-sm text-[#0F4C45] dark:text-[#FAF8F5]">{ws.title}</span>
+                      {ws.isPlaceholder && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                          [Admin Placeholder]
+                        </span>
+                      )}
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E7F3F0] text-[#0F4C45]">
+                        {formatPrice(ws.price || 0)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {ws.schedule} • {ws.instructorName} • Seats: {ws.registeredCount || 0}/{ws.capacity || 40}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingWorkshopId(ws.id);
+                        setWsTitle(ws.title);
+                        setWsDesc(ws.description || '');
+                        setWsSchedule(ws.schedule || '');
+                        setWsDuration(ws.duration || '3 Hours');
+                        setWsInstructorName(ws.instructorName || 'SkillSwap Faculty');
+                        setWsPrice(ws.price || 0);
+                        setWsFormat(ws.format || 'Live Online');
+                        setWsCapacity(ws.capacity || 40);
+                        setWsTopics((ws.topics || []).join(', '));
+                        setWsStatus(ws.status);
+                        setWsIsPlaceholder(Boolean(ws.isPlaceholder));
+                      }}
+                      className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg"
+                      title="Edit Workshop"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteWorkshop(ws.id)}
+                      className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                      title="Delete Workshop"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TAB 10: AUDIT LOG */}
       {activeTab === 'audit' && (
         <div className="space-y-6">
           <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">Security Audit Log</h2>
-          <div className="rounded-3xl bg-[#F6F6F8] dark:bg-[#151517] border border-slate-200/80 dark:border-white/10 overflow-hidden">
+          <div className="rounded-3xl bg-[#E7F3F0]/65 dark:bg-[#121B1A] border border-[#D0E5E0] dark:border-white/10 overflow-hidden">
             <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs border-collapse">
               <thead>
@@ -2726,7 +3575,7 @@ export const Admin: React.FC = () => {
                 {auditLogs.map((log) => (
                   <tr key={log.id}>
                     <td className="p-4 font-bold">{log.adminName}</td>
-                    <td className="p-4 text-violet-600">{log.action}</td>
+                    <td className="p-4 text-[#0F4C45] dark:text-[#2DD4BF]">{log.action}</td>
                     <td className="p-4">{log.target}</td>
                     <td className="p-4 text-right text-slate-400">
                       {new Date(log.createdAt).toLocaleDateString()} {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -2973,7 +3822,7 @@ export const Admin: React.FC = () => {
 
               {/* Row 4: Picture Link & External Video Link */}
               <div className="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/5">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-violet-600 dark:text-violet-400 flex items-center gap-1.5">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-[#0F4C45] dark:text-[#2DD4BF] flex items-center gap-1.5">
                   <Video className="w-3.5 h-3.5" />
                   <span>Media Links (Thumbnail &amp; Zero-Load Online Video)</span>
                 </h4>
@@ -3023,14 +3872,14 @@ export const Admin: React.FC = () => {
                             url: courseFormVideoUrl,
                           })
                         }
-                        className="px-3.5 py-2 rounded-xl bg-violet-600/10 text-violet-700 dark:text-violet-300 font-bold text-[11px] flex items-center justify-center gap-1 shrink-0"
+                        className="px-3.5 py-2 rounded-xl bg-[#0F4C45]/10 text-[#0F4C45] dark:text-[#2DD4BF] font-bold text-[11px] flex items-center justify-center gap-1 shrink-0"
                       >
                         <PlayCircle className="w-3.5 h-3.5" /> Test in Player
                       </button>
                     )}
                   </div>
                   <div className="text-[10px] text-slate-500 mt-1">
-                    Detected Stream: <strong className="text-violet-600 dark:text-violet-400">{parseVideoSource(courseFormVideoUrl).providerLabel}</strong> — streamed inline inside website player (no server storage load).
+                    Detected Stream: <strong className="text-[#0F4C45] dark:text-[#2DD4BF]">{parseVideoSource(courseFormVideoUrl).providerLabel}</strong> — streamed inline inside website player (no server storage load).
                   </div>
                 </div>
               </div>
@@ -3136,7 +3985,7 @@ export const Admin: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-7 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-lg shadow-violet-600/30 transition-all hover:scale-105"
+                  className="px-7 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-lg shadow-[#0F4C45]/30 transition-all hover:scale-105"
                 >
                   {editingCourseId ? 'Save Masterclass Changes' : 'Create & Publish Masterclass'}
                 </button>
@@ -3290,7 +4139,7 @@ export const Admin: React.FC = () => {
                   id="bankEnabledCheckbox"
                   checked={bankEnabled}
                   onChange={(e) => setBankEnabled(e.target.checked)}
-                  className="w-4 h-4 rounded text-violet-600 focus:ring-violet-500"
+                  className="w-4 h-4 rounded accent-[#0F4C45]"
                 />
                 <label htmlFor="bankEnabledCheckbox" className="font-semibold text-slate-700 dark:text-slate-300">
                   Enable this payment method on checkout
@@ -3310,7 +4159,7 @@ export const Admin: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-full text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-lg shadow-violet-600/30 transition-all hover:scale-105"
+                  className="px-6 py-2.5 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white shadow-lg shadow-[#0F4C45]/30 transition-all hover:scale-105"
                 >
                   {editingBankId ? 'Save Account Details' : 'Add Payment Method'}
                 </button>
@@ -3400,7 +4249,7 @@ export const Admin: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full text-xs font-bold bg-violet-600 text-white"
+                  className="px-5 py-2 rounded-full text-xs font-bold bg-[#0F4C45] hover:bg-[#0A3732] text-white"
                 >
                   Save Coupon
                 </button>
